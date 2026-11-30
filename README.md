@@ -149,7 +149,7 @@ GitHub Actions runs the Linux GTK suite and the Windows real-Qt suite on every p
 
 ## How it was built
 
-AI coding agents write the code. They work in parallel on separate branches, one for each frontend and one for the shared core. I set the direction, test the apps by hand, review all code and pull requests myself, merge every pull request, and cut the releases. Before work starts, the agents agree on a fixed contract of function names and signatures so they can build against each other's code in parallel.
+AI coding agents write the code. They work in parallel on separate branches, one for each frontend and one for the shared core. I set the direction, test the apps by hand, review code and pull requests myself when possible, and rely on AI to help review when the workload becomes too much. I merge every pull request myself and cut the releases. Before work starts, the agents agree on a fixed contract of function names and signatures so they can build against each other's code in parallel.
 
 The repository history, the [release notes](docs/) and the [hand-over notes](docs/TODO.md) are written so that a new person or a new agent can pick the work up cold.
 
