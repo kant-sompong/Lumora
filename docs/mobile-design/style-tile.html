@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumora Mobile — Eclipse style tile</title>
+<style>
+  :root {
+    --canvas:#0C0B12; --base:#100E18; --card:#14121D; --raised:#1B1828; --high:#272238;
+    --border:#2E2940; --border-strong:#443B60;
+    --text:#F4F1FA; --secondary:#B8B2CC; --tertiary:#948DAA; --accent-text:#B9A2FF;
+    --purple-300:#B9A2FF; --purple-400:#A78BFA; --purple-500:#9B6CFA; --purple-600:#8557EA;
+    --purple-700:#7C3AED; --purple-800:#6D28D9; --purple-900:#5B21B6; --purple-950:#1F0B47;
+    --favorite:#F5C518; --danger:#F87171;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px 16px 48px; background:var(--canvas); color:var(--text);
+    font-family:Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:960px; margin:0 auto; }
+  h1 { font-size:28px; line-height:34px; letter-spacing:-.4px; margin:0 0 4px; }
+  h2 { font-size:16px; line-height:22px; margin:32px 0 12px; }
+  p { font-size:13px; line-height:19px; color:var(--secondary); margin:0 0 8px; }
+  .orb { width:72px; height:72px; border-radius:50%; margin-bottom:16px;
+    background:
+      radial-gradient(circle at 60% 45%, #efe8ff 0, #9b6cfa 38%, #5b21b6 72%, transparent 73%),
+      radial-gradient(circle at 64% 40%, rgba(167,139,250,.45) 0, transparent 60%);
+    box-shadow:none; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; }
+  .sw { flex:1 1 96px; min-width:96px; border:1px solid var(--border); border-radius:12px;
+    overflow:hidden; background:var(--card); }
+  .sw .chip { height:44px; }
+  .sw small { display:block; padding:6px 8px; font-size:11px; color:var(--secondary); }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; margin-top:12px; }
+  .rowline { display:flex; gap:12px; align-items:center; }
+  .poster { width:96px; aspect-ratio:2/3; border-radius:12px; background:
+    linear-gradient(160deg, #272238 0%, #14121D 70%); border:1px solid var(--border);
+    position:relative; overflow:hidden; flex:none; }
+  .poster::after { content:""; position:absolute; inset:0;
+    background:linear-gradient(to top, rgba(12,11,18,.85), transparent 55%); }
+  .poster span { position:absolute; top:6px; left:6px; z-index:1; background:rgba(0,0,0,.9);
+    border:1px solid rgba(255,255,255,.6); border-radius:4px; color:#fff; font-size:11px;
+    font-weight:700; padding:1px 5px; }
+  .meta { font-size:11px; color:var(--secondary); }
+  .title { font-size:14px; font-weight:600; line-height:19px; }
+  .star { color:var(--favorite); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; height:44px; padding:0 16px;
+    border-radius:8px; font-size:13px; font-weight:600; border:0; }
+  .btn.primary { background:var(--purple-700); color:#fff; }
+  .btn.pressed { background:var(--purple-800); color:#fff; }
+  .btn.secondary { background:transparent; color:var(--text); border:1px solid var(--border); }
+  .btn.text { background:transparent; color:var(--accent-text); }
+  .chip { display:inline-flex; align-items:center; height:32px; padding:0 12px; border-radius:999px;
+    border:1px solid var(--border); background:var(--card); font-size:12px; font-weight:600; }
+  .chip.selected { background:#2E234B; border-color:var(--purple-600); color:var(--text); }
+  .field { height:48px; border-radius:16px; background:var(--card); border:1.5px solid var(--purple-600);
+    display:flex; align-items:center; padding:0 16px; color:var(--tertiary); font-size:15px; }
+  .hero { height:180px; border-radius:16px; border:1px solid var(--border); margin-top:12px; position:relative;
+    overflow:hidden; background:
+      linear-gradient(to bottom, rgba(12,11,18,0) 0%, rgba(12,11,18,.4) 45%, rgba(12,11,18,.95) 100%),
+      linear-gradient(135deg, #5B21B6 0%, #272238 45%, #100E18 100%); }
+  .hero .glow { position:absolute; width:210px; height:210px; right:-30px; top:-70px; border-radius:50%;
+    background:radial-gradient(circle, rgba(167,139,250,.22) 0%, rgba(167,139,250,0) 70%); }
+  .hero .herotext { position:absolute; left:16px; right:16px; bottom:14px; }
+  .hero .herotext b { display:block; font-size:22px; line-height:28px; }
+  .skel { background:var(--raised); border-radius:12px; }
+  .skel.poster { border:0; }
+  .skel.line { height:12px; border-radius:6px; margin-top:8px; width:70%; }
+  .badge { display:inline-flex; padding:2px 8px; border-radius:999px; font-size:11px;
+    font-weight:600; background:#2E234B; color:var(--accent-text); }
+  .badge.est { background:#3A2E12; color:var(--favorite); }
+  .type-row { border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-top:8px; }
+  .type-row div { padding:10px 16px; border-bottom:1px solid var(--border); }
+  .type-row div:last-child { border-bottom:0; }
+  .note { font-size:11px; color:var(--tertiary); margin-top:8px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="orb" aria-hidden="true"></div>
+  <h1>Lumora Mobile — Eclipse</h1>
+  <p>Style tile from docs/mobile-design-system.md. Tokens only; no screen redesign.</p>
+
+  <h2>Surfaces</h2>
+  <div class="row">
+    <div class="sw"><div class="chip" style="background:#0C0B12"></div><small>canvas #0C0B12</small></div>
+    <div class="sw"><div class="chip" style="background:#14121D"></div><small>card #14121D</small></div>
+    <div class="sw"><div class="chip" style="background:#1B1828"></div><small>raised #1B1828</small></div>
+    <div class="sw"><div class="chip" style="background:#272238"></div><small>high #272238</small></div>
+    <div class="sw"><div class="chip" style="background:#2E2940"></div><small>border #2E2940</small></div>
+  </div>
+
+  <h2>Purple ramp</h2>
+  <div class="row">
+    <div class="sw"><div class="chip" style="background:#D4C5FF"></div><small>200 #D4C5FF</small></div>
+    <div class="sw"><div class="chip" style="background:#B9A2FF"></div><small>300 #B9A2FF</small></div>
+    <div class="sw"><div class="chip" style="background:#A78BFA"></div><small>400 #A78BFA</small></div>
+    <div class="sw"><div class="chip" style="background:#8557EA"></div><small>600 #8557EA</small></div>
+    <div class="sw"><div class="chip" style="background:#7C3AED"></div><small>700 #7C3AED</small></div>
+    <div class="sw"><div class="chip" style="background:#5B21B6"></div><small>900 #5B21B6</small></div>
+    <div class="sw"><div class="chip" style="background:#1F0B47"></div><small>950 #1F0B47</small></div>
+  </div>
+
+  <h2>Poster card and shelf</h2>
+  <div class="card">
+    <div style="font-size:16px;font-weight:700;margin-bottom:12px;">Trending Now</div>
+    <div class="rowline">
+      <div>
+        <div class="poster"><span>18+</span></div>
+        <div class="title" style="margin-top:6px;">Dune: Part Two</div>
+        <div class="meta">2024 &nbsp;<span class="star">★</span> 8.2</div>
+      </div>
+      <div>
+        <div class="poster"></div>
+        <div class="title" style="margin-top:6px;">Severance</div>
+        <div class="meta">2022 &nbsp;<span class="star">★</span> 8.4</div>
+      </div>
+      <div>
+        <div class="poster skel"></div>
+        <div class="skel line"></div>
+        <div class="skel line" style="width:40%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>Hero backdrop (no blur)</h2>
+  <div class="hero"><div class="glow"></div>
+    <div class="herotext"><b>Severance</b>
+      <div class="meta" style="margin-top:4px;">2022 · 52m · <span class="star">★</span> 8.4</div></div>
+  </div>
+
+  <h2>Search field, chips, buttons</h2>
+  <div class="field">Search movies, TV and anime</div>
+  <div class="row" style="margin-top:12px;">
+    <div class="chip selected">All</div><div class="chip">Movies</div>
+    <div class="chip">TV</div><div class="chip">Anime</div>
+  </div>
+  <div class="row" style="margin-top:12px;">
+    <button class="btn primary">Watch</button>
+    <button class="btn pressed">Watch (pressed)</button>
+    <button class="btn secondary">Retry</button>
+    <button class="btn text">Clear</button>
+  </div>
+  <div class="row" style="margin-top:12px;">
+    <span class="badge">Confirmed</span>
+    <span class="badge est">Estimated</span>
+    <span class="badge">S2E4</span>
+  </div>
+
+  <h2>Type scale</h2>
+  <div class="type-row">
+    <div style="font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.4px;">Display 28 / 700</div>
+    <div style="font-size:22px;line-height:28px;font-weight:700;">Headline 22 / 700</div>
+    <div style="font-size:16px;line-height:22px;font-weight:700;">Section 16 / 700</div>
+    <div style="font-size:14px;line-height:19px;font-weight:600;">Card title 14 / 600</div>
+    <div style="font-size:13px;line-height:19px;">Body 13 / 400 — Paul Atreides unites with the Fremen.</div>
+    <div style="font-size:11px;line-height:15px;color:var(--secondary);">Meta 11 / 500 — 2024 · 2h 46m · ★ 8.2</div>
+    <div style="font-size:11px;line-height:14px;letter-spacing:.6px;color:var(--tertiary);font-weight:600;">OVERLINE 11 / 600</div>
+  </div>
+  <p class="note">Contrast checked in docs/mobile-design-system.md. No blur, no shadows on cards, no glass.</p>
+</main>
+</body>
+</html>
