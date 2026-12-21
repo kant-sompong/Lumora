@@ -1,61 +1,53 @@
 import 'package:flutter/material.dart';
 
-/// Spacing scale from `lgl/theme.py` (`SPACE`): 4, 8, 16, 24, 32, 48.
-///
-/// Use these constants instead of magic numbers so the phone layout keeps the
-/// desktop app's rhythm.
-abstract final class LumoraSpace {
-  static const double xs = 4;
-  static const double sm = 8;
-  static const double md = 16;
-  static const double lg = 24;
-  static const double xl = 32;
-  static const double xxl = 48;
-}
+import 'lumora_tokens.dart';
 
-/// Radii from `lgl/theme.py` (`RADIUS`): cards/buttons, dialogs, pills.
-abstract final class LumoraRadius {
-  static const double sm = 6;
-  static const double md = 8;
-  static const double lg = 12;
-  static const double pill = 999;
-}
+export 'lumora_tokens.dart';
 
 /// The single source of truth for Lumora's phone look.
 ///
-/// Ported from the PC `lgl/theme.py`: same palette tokens, spacing scale,
-/// radii and type sizes (`TYPE`: page 22, title 16, body 13, small 11).
+/// The dark palette is the Eclipse palette from
+/// `docs/mobile-design-system.md`: a near-black canvas with a purple cast,
+/// the logo's purple ramp and neutral purple-tinted text. The light palette
+/// stays the previous one, with the documented `lightFaint` contrast fix.
 ///
-/// The accent has three roles on the desktop and they are kept apart here for
-/// the same contrast reason: [accent] is the tint, [accentFill] is the surface
-/// under a white label, and the `accentText` token is the tint as ink. White on
-/// the default tint is only 4.6:1, so a filled button uses the fill shade.
+/// The accent has separate roles for contrast reasons:
+/// [accent] is the tint, [accentFill] (the method) is the surface under a
+/// label, and [accentText] is the tint as readable ink on a surface.
+/// `accentFill()` and `accentText()` use two separate contrast rules; neither
+/// reuses the other. [filled] is kept as an alias for existing callers.
 abstract final class LumoraTheme {
   /// Chart/selection purple (`theme.ACCENT`), also the default setting.
-  static const Color accent = Color(0xFF8557EA);
+  static const Color accent = LumoraPurple.purple600;
 
-  /// Filled surfaces that carry white labels (`theme.ACCENT_FILL`).
-  static const Color accentFill = Color(0xFF7C3AED);
-  static const Color accentFillHover = Color(0xFF6D28D9);
+  /// Default filled surface that carries white labels (`purple.700`).
+  static const Color accentFillDefault = LumoraPurple.purple700;
+
+  /// Pressed fill shade.
+  static const Color accentFillPressed = LumoraPurple.purple800;
+
+  /// Kept for existing callers; same value as [accentFillPressed].
+  static const Color accentFillHover = accentFillPressed;
 
   /// The one warm colour kept from the desktop design (`theme.FAVORITE`).
-  static const Color favorite = Color(0xFFF5C518);
+  static const Color favorite = LumoraStatus.favorite;
 
-  // Dark palette (`theme.DARK`).
-  static const Color darkBackground = Color(0xFF0F1014);
-  static const Color darkSurface = Color(0xFF16181D);
-  static const Color darkRaised = Color(0xFF1D2027);
-  static const Color darkHover = Color(0xFF262B34);
-  static const Color darkDivider = Color(0xFF2A2D36);
-  static const Color darkText = Color(0xFFE8E9EE);
-  static const Color darkMuted = Color(0xFFA4A7B3);
-  static const Color darkFaint = Color(0xFF858998);
-  static const Color darkAccentText = Color(0xFFA78BFA);
-  static const Color darkSuccess = Color(0xFF22C55E);
-  static const Color darkWarning = Color(0xFFF59E0B);
-  static const Color darkDanger = Color(0xFFEF4444);
+  // Eclipse dark palette.
+  static const Color darkBackground = LumoraSurface.canvas;
+  static const Color darkSurface = LumoraSurface.card;
+  static const Color darkRaised = LumoraSurface.raised;
+  static const Color darkHover = LumoraSurface.high;
+  static const Color darkDivider = LumoraSurface.borderSubtle;
+  static const Color darkText = LumoraInk.primary;
+  static const Color darkMuted = LumoraInk.secondary;
+  static const Color darkFaint = LumoraInk.tertiary;
+  static const Color darkAccentText = LumoraPurple.purple300;
+  static const Color darkSuccess = LumoraStatus.success;
+  static const Color darkWarning = LumoraStatus.warning;
+  static const Color darkDanger = LumoraStatus.dangerText;
+  static const Color darkDangerFill = LumoraStatus.dangerFill;
 
-  // Light palette (`theme.LIGHT`).
+  // Light palette (preserved; only `lightFaint` is darkened for contrast).
   static const Color lightBackground = Color(0xFFF4F5F8);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightRaised = Color(0xFFFFFFFF);
@@ -63,7 +55,7 @@ abstract final class LumoraTheme {
   static const Color lightDivider = Color(0xFFDCDFE6);
   static const Color lightText = Color(0xFF14161C);
   static const Color lightMuted = Color(0xFF4A4F5C);
-  static const Color lightFaint = Color(0xFF6B7080);
+  static const Color lightFaint = Color(0xFF5F6474);
   static const Color lightAccentText = Color(0xFF6D28D9);
   static const Color lightSuccess = Color(0xFF15803D);
   static const Color lightWarning = Color(0xFFB45309);
@@ -95,15 +87,17 @@ abstract final class LumoraTheme {
 
   /// The fill shade for buttons, switches and selected controls.
   ///
-  /// The default accent keeps the PC's exact `accent_fill`. A custom accent is
-  /// darkened in small steps until white labels clear 4.5:1.
-  static Color filled(Color accent) {
+  /// This rule only makes labels readable on filled controls: the accent is
+  /// darkened in 8 % steps until [onAccent] reaches 4.5:1 on the fill. The
+  /// default accent keeps the exact `accent_fill` shade. It never computes
+  /// accent text colour; use [accentText] for that.
+  static Color accentFill(Color accent) {
     if (accent.toARGB32() == LumoraTheme.accent.toARGB32()) {
-      return accentFill;
+      return accentFillDefault;
     }
     var color = accent;
     for (var step = 0; step < 12; step++) {
-      if (contrastRatio(color, Colors.white) >= 4.5) {
+      if (contrastRatio(color, onAccent(color)) >= 4.5) {
         return color;
       }
       color = Color.lerp(color, Colors.black, 0.08)!;
@@ -111,7 +105,76 @@ abstract final class LumoraTheme {
     return color;
   }
 
+  /// Kept as an alias for [accentFill] so existing callers keep working.
+  static Color filled(Color accent) => accentFill(accent);
+
+  /// A readable accent-coloured text ink for [accent] on [brightness]'s
+  /// surfaces.
+  ///
+  /// This rule is separate from [accentFill]. It starts from the accent and
+  /// moves the colour away from the surface in 2 % steps until it reaches at
+  /// least 4.5:1 against every text surface it can sit on:
+  /// - dark: canvas, card, raised, high and the accent wash over raised;
+  /// - light: white, light background and light hover.
+  /// The default purple maps to [darkAccentText] / [lightAccentText].
+  static Color accentText(
+    Color accent, {
+    Brightness brightness = Brightness.dark,
+  }) {
+    if (brightness == Brightness.dark) {
+      if (accent.toARGB32() == LumoraTheme.accent.toARGB32()) {
+        return darkAccentText;
+      }
+      final wash = accentWash(accent, LumoraSurface.raised);
+      return _contrastText(
+        accent,
+        const <Color>[
+          LumoraSurface.canvas,
+          LumoraSurface.card,
+          LumoraSurface.raised,
+          LumoraSurface.high,
+        ],
+        wash,
+        Colors.white,
+      );
+    }
+    if (accent.toARGB32() == LumoraTheme.accent.toARGB32()) {
+      return lightAccentText;
+    }
+    return _contrastText(
+      accent,
+      const <Color>[lightBackground, lightHover],
+      Colors.white,
+      Colors.black,
+    );
+  }
+
+  static Color _contrastText(
+    Color start,
+    List<Color> surfaces,
+    Color extraSurface,
+    Color target,
+  ) {
+    final all = <Color>[...surfaces, extraSurface];
+    bool passes(Color color) =>
+        all.every((surface) => contrastRatio(color, surface) >= 4.5);
+    if (passes(start)) {
+      return start;
+    }
+    var color = start;
+    for (var step = 1; step <= 50; step++) {
+      color = Color.lerp(start, target, step * 0.02)!;
+      if (passes(color)) {
+        return color;
+      }
+    }
+    return color;
+  }
+
   /// A low-emphasis accent wash for selected rows, chips and badges.
+  ///
+  /// The design system blends the accent at 18 % over `surface.raised`; the
+  /// default accent over `#1B1828` gives `#2E234B`.
   static Color accentWash(
     Color accent,
     Color surface, {
@@ -124,13 +187,15 @@ abstract final class LumoraTheme {
     brightness: Brightness.dark,
     accent: accent,
     background: darkBackground,
+    appBarBackground: LumoraSurface.base,
     surface: darkSurface,
     raised: darkRaised,
     hover: darkHover,
     divider: darkDivider,
     text: darkText,
     muted: darkMuted,
-    accentText: darkAccentText,
+    faint: darkFaint,
+    accentText: accentText(accent),
     success: darkSuccess,
     warning: darkWarning,
     danger: darkDanger,
@@ -140,13 +205,15 @@ abstract final class LumoraTheme {
     brightness: Brightness.light,
     accent: accent,
     background: lightBackground,
+    appBarBackground: lightBackground,
     surface: lightSurface,
     raised: lightRaised,
     hover: lightHover,
     divider: lightDivider,
     text: lightText,
     muted: lightMuted,
-    accentText: lightAccentText,
+    faint: lightFaint,
+    accentText: accentText(accent, brightness: Brightness.light),
     success: lightSuccess,
     warning: lightWarning,
     danger: lightDanger,
@@ -156,19 +223,22 @@ abstract final class LumoraTheme {
     required Brightness brightness,
     required Color accent,
     required Color background,
+    required Color appBarBackground,
     required Color surface,
     required Color raised,
     required Color hover,
     required Color divider,
     required Color text,
     required Color muted,
+    required Color faint,
     required Color accentText,
     required Color success,
     required Color warning,
     required Color danger,
   }) {
-    final fill = filled(accent);
+    final fill = accentFill(accent);
     final onFill = onAccent(fill);
+    final onDanger = onAccent(danger);
 
     final base = ThemeData(
       useMaterial3: true,
@@ -188,7 +258,7 @@ abstract final class LumoraTheme {
             outline: divider,
             outlineVariant: divider,
             error: danger,
-            onError: onFill,
+            onError: onDanger,
           ),
       scaffoldBackgroundColor: background,
       canvasColor: background,
@@ -197,32 +267,21 @@ abstract final class LumoraTheme {
       visualDensity: VisualDensity.compact,
     );
 
-    // Type scale from theme.TYPE: page 22, title 16, body 13, small 11.
+    // Eclipse type scale (`LumoraType`); sizes 22/16/13/11 stay locked.
     final textTheme = base.textTheme
         .apply(bodyColor: text, displayColor: text)
         .copyWith(
-          headlineSmall: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            color: text,
-          ),
-          titleLarge: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: text,
-          ),
-          titleMedium: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: text,
-          ),
-          bodyMedium: TextStyle(fontSize: 13, height: 1.4, color: text),
-          bodySmall: TextStyle(fontSize: 11, height: 1.3, color: muted),
-          labelLarge: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-          labelSmall: TextStyle(fontSize: 11, color: muted),
+          displaySmall: LumoraType.display.copyWith(color: text),
+          headlineSmall: LumoraType.headlineSmall.copyWith(color: text),
+          titleLarge: LumoraType.titleLarge.copyWith(color: text),
+          titleMedium: LumoraType.titleMedium.copyWith(color: text),
+          titleSmall: LumoraType.titleSmall.copyWith(color: text),
+          bodyLarge: LumoraType.bodyLarge.copyWith(color: text),
+          bodyMedium: LumoraType.bodyMedium.copyWith(color: text),
+          bodySmall: LumoraType.bodySmall.copyWith(color: muted),
+          labelLarge: LumoraType.label.copyWith(color: text),
+          labelMedium: LumoraType.chipLabel.copyWith(color: text),
+          labelSmall: LumoraType.overline.copyWith(color: faint),
         );
 
     final rounded = RoundedRectangleBorder(
@@ -232,29 +291,38 @@ abstract final class LumoraTheme {
     return base.copyWith(
       textTheme: textTheme,
       primaryColor: accent,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: <TargetPlatform, PageTransitionsBuilder>{
+          TargetPlatform.android: LumoraPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: LumoraPageTransitionsBuilder(),
+          TargetPlatform.iOS: LumoraPageTransitionsBuilder(),
+          TargetPlatform.linux: LumoraPageTransitionsBuilder(),
+          TargetPlatform.macOS: LumoraPageTransitionsBuilder(),
+          TargetPlatform.windows: LumoraPageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: AppBarTheme(
-        backgroundColor: background,
+        backgroundColor: appBarBackground,
         foregroundColor: text,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
         iconTheme: IconThemeData(color: text, size: 24),
-        titleTextStyle: TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          color: text,
-        ),
+        titleTextStyle: LumoraType.pageTitle.copyWith(color: text),
         toolbarTextStyle: textTheme.bodyMedium,
       ),
       cardTheme: CardThemeData(
-        color: raised,
+        color: surface,
         surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.black.withValues(alpha: 0.55),
+        shadowColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        shape: rounded,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(LumoraRadius.lg),
+          side: BorderSide(color: divider),
+        ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: raised,
@@ -262,7 +330,7 @@ abstract final class LumoraTheme {
         titleTextStyle: textTheme.titleLarge,
         contentTextStyle: textTheme.bodyMedium,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(LumoraRadius.lg),
+          borderRadius: BorderRadius.circular(LumoraRadius.sheet),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -271,7 +339,7 @@ abstract final class LumoraTheme {
         modalBackgroundColor: raised,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-            top: Radius.circular(LumoraRadius.lg),
+            top: Radius.circular(LumoraRadius.sheet),
           ),
         ),
       ),
@@ -281,7 +349,7 @@ abstract final class LumoraTheme {
         indicatorColor: accent,
         indicatorSize: TabBarIndicatorSize.tab,
         dividerColor: divider,
-        labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        labelStyle: LumoraType.label.copyWith(color: text),
         unselectedLabelStyle: const TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w500,
@@ -291,8 +359,8 @@ abstract final class LumoraTheme {
         filled: true,
         fillColor: raised,
         isDense: true,
-        hintStyle: TextStyle(color: muted, fontSize: 13),
-        labelStyle: TextStyle(color: muted, fontSize: 13),
+        hintStyle: LumoraType.bodyMedium.copyWith(color: muted),
+        labelStyle: LumoraType.bodyMedium.copyWith(color: muted),
         prefixIconColor: muted,
         suffixIconColor: muted,
         contentPadding: const EdgeInsets.symmetric(
@@ -327,7 +395,7 @@ abstract final class LumoraTheme {
           minimumSize: const Size(0, 44),
           padding: const EdgeInsets.symmetric(horizontal: LumoraSpace.md),
           shape: rounded,
-          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          textStyle: LumoraType.label.copyWith(color: onFill),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -337,7 +405,7 @@ abstract final class LumoraTheme {
           padding: const EdgeInsets.symmetric(horizontal: LumoraSpace.md),
           side: BorderSide(color: divider),
           shape: rounded,
-          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          textStyle: LumoraType.label.copyWith(color: text),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -345,7 +413,7 @@ abstract final class LumoraTheme {
           foregroundColor: accentText,
           minimumSize: const Size(0, 44),
           shape: rounded,
-          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          textStyle: LumoraType.label.copyWith(color: accentText),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -401,13 +469,13 @@ abstract final class LumoraTheme {
       dividerTheme: DividerThemeData(color: divider, thickness: 1, space: 1),
       chipTheme: ChipThemeData(
         backgroundColor: raised,
-        selectedColor: accentWash(accent, raised),
+        selectedColor: accentWash(accent, LumoraSurface.raised),
         disabledColor: raised,
         side: BorderSide(color: divider),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(LumoraRadius.pill),
         ),
-        labelStyle: const TextStyle(fontSize: 11),
+        labelStyle: LumoraType.chipLabel.copyWith(color: text),
         padding: const EdgeInsets.symmetric(
           horizontal: LumoraSpace.sm,
           vertical: 2,
@@ -416,13 +484,13 @@ abstract final class LumoraTheme {
       listTileTheme: ListTileThemeData(
         iconColor: muted,
         textColor: text,
-        subtitleTextStyle: TextStyle(fontSize: 11, color: muted),
+        subtitleTextStyle: LumoraType.bodySmall.copyWith(color: muted),
         contentPadding: const EdgeInsets.symmetric(horizontal: LumoraSpace.md),
         minVerticalPadding: LumoraSpace.sm,
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: raised,
-        contentTextStyle: TextStyle(color: text, fontSize: 13),
+        contentTextStyle: LumoraType.bodyMedium.copyWith(color: text),
         actionTextColor: accentText,
         behavior: SnackBarBehavior.floating,
         shape: rounded,
@@ -433,7 +501,7 @@ abstract final class LumoraTheme {
           borderRadius: BorderRadius.circular(LumoraRadius.sm),
           border: Border.all(color: divider),
         ),
-        textStyle: TextStyle(color: text, fontSize: 11),
+        textStyle: LumoraType.caption.copyWith(color: text),
       ),
       scrollbarTheme: ScrollbarThemeData(
         thumbColor: WidgetStatePropertyAll(divider),
@@ -445,6 +513,45 @@ abstract final class LumoraTheme {
         surfaceTintColor: Colors.transparent,
         shape: rounded,
         textStyle: textTheme.bodyMedium,
+      ),
+    );
+  }
+}
+
+/// The phone page transition: a short fade with an 8 dp upward slide.
+///
+/// Uses [LumoraMotion.enterCurve] and [LumoraMotion.exitCurve]. When the
+/// system asks for reduced motion, the page is shown without animation.
+class LumoraPageTransitionsBuilder extends PageTransitionsBuilder {
+  const LumoraPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduceMotion || route.isFirst) {
+      return child;
+    }
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: LumoraMotion.enterCurve,
+      reverseCurve: LumoraMotion.exitCurve,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: AnimatedBuilder(
+        animation: curved,
+        child: child,
+        builder: (BuildContext context, Widget? child) => Transform.translate(
+          offset: Offset(0, 8 * (1 - curved.value)),
+          child: child,
+        ),
       ),
     );
   }
