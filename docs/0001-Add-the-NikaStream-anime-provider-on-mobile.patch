@@ -1,0 +1,564 @@
+From 2bf4b2565a54722d59769b92cc643d593fb7d892 Mon Sep 17 00:00:00 2001
+From: kantsompong <kantsmphngs53@gmail.com>
+Date: Mon, 21 Dec 2026 14:46:23 +0000
+Subject: [PATCH] Add the NikaStream anime provider on mobile
+
+NikaStream plays by verified AniList id inside the iframe wrapper and
+offers sub and dub only, so buildWatchUrl clamps the audio track per
+provider. The desktop registry is unchanged.
+---
+ docs/mobile-contract.md                       |  4 +-
+ lumora/mobile/README-mobile.md                |  7 +-
+ lumora/mobile/docs/mobile-providers.md        | 32 ++++++--
+ .../mobile/lib/data/providers_registry.dart   | 54 ++++++++++---
+ lumora/mobile/lib/models/stream_provider.dart |  8 ++
+ lumora/mobile/lib/ui/player/embed_frame.dart  | 15 ++--
+ lumora/mobile/lib/ui/player/player_page.dart  |  5 +-
+ .../test/data/providers_registry_test.dart    | 77 ++++++++++++++++++-
+ .../mobile/test/data/settings_store_test.dart | 12 ++-
+ lumora/mobile/test/nav_test.dart              | 49 ++++++++++++
+ .../test/ui/player/embed_frame_test.dart      | 31 +++++++-
+ 11 files changed, 263 insertions(+), 31 deletions(-)
+
+diff --git a/docs/mobile-contract.md b/docs/mobile-contract.md
+index 03995f1..efa08b6 100644
+--- a/docs/mobile-contract.md
++++ b/docs/mobile-contract.md
+@@ -8,7 +8,7 @@ memory of the chat: this file is the authority.
+ --- CONTRACT (v2) ---
+ lib/theme/lumora_theme.dart (A): class LumoraTheme { static ThemeData dark(Color accent); static ThemeData light(Color accent); }  class LumoraSpace { static const double xs, sm, md, lg, xl, xxl; }  class LumoraRadius { static const double sm, md, lg; }
+ lib/models/media_item.dart (A): enum MediaKind { movie, tv, anime }; MediaItem { id, title, kind required; posterUrl, backdropUrl, year, rating, overview nullable; genres non-null default const []; tmdbId, anilistId nullable }; SeasonInfo(number, name?, episodeCount=0); MediaDetail(item, seasons=[], runtimeMinutes?, tagline?); MediaShelf(title, items=[])
+-lib/models/stream_provider.dart (A): StreamProvider(id, name, urlTemplate, kinds: Set<MediaKind>)
++lib/models/stream_provider.dart (A): StreamProvider(id, name, urlTemplate, kinds: Set<MediaKind>, languages: Set<String> = {'sub', 'dub', 'vostfr'})
+ lib/data/providers_registry.dart (A): const List<StreamProvider> allProviders; StreamProvider? providerById(String id); Uri buildWatchUrl(StreamProvider p, MediaItem item, {int season = 1, int episode = 1}) -- throws ArgumentError if the item lacks the id the route needs
+ lib/data/media_repository.dart (A): abstract MediaRepository { home(); search(String); detail(MediaItem) }; FakeMediaRepository(); TmdbAniListRepository(AppSettings) throws MissingApiKeyException / NetworkException
+ lib/data/settings_store.dart (A): AppSettings extends ChangeNotifier { tmdbApiKey, enabledProviderIds (ordered), defaultProviderId, themeMode, accent, compactCards; isProviderEnabled(String); setProviderEnabled(String, bool); setEnabledProviderIds(List<String>); static Future<AppSettings> load(); Future<void> save(); }
+@@ -61,7 +61,7 @@ AppSettings (lib/data/settings_store.dart), additive, persisted snake_case, defa
+   String defaultAudio ['sub'] key default_audio -- one of `sub`, `dub`, `vostfr` (`audioLanguages`); anything else reads back as `sub` (`cleanAudioLanguage`).
+   bool autoplay [true] key media_autoplay -- the desktop's own setting name, so the two apps mean the same thing.
+ 
+-lib/data/providers_registry.dart (A): `audioLanguages`, `audioLanguageLabels`, `defaultAudioLanguage`, `String cleanAudioLanguage(Object?)`. The `ani` template is `https://anipm.pk/embed/ani/{anilist}/{episode}/{language}`, and `{language}` is a fifth placeholder. `buildWatchUrl(..., String language = defaultAudioLanguage)` substitutes it with `cleanAudioLanguage(language)`; providers without the segment ignore it.
++lib/data/providers_registry.dart (A): `audioLanguages`, `audioLanguageLabels`, `defaultAudioLanguage`, `String cleanAudioLanguage(Object?)`, `String cleanProviderAudioLanguage(StreamProvider, Object?)`. The `ani` template is `https://anipm.pk/embed/ani/{anilist}/{episode}/{language}`, and `{language}` is a fifth placeholder. `buildWatchUrl(..., String language = defaultAudioLanguage)` substitutes it with a track the provider accepts (`cleanProviderAudioLanguage`); providers without the segment ignore it. Mobile-only addition, not in `lgl/streaming.py`: `nika` (`NikaStream (anime)`) at `https://nikastream.blog/embed/ani/{anilist}/{episode}/{language}`, anime-only, AniList-keyed, `languages: {'sub', 'dub'}`, framed in `lib/ui/player/embed_frame.dart` (`framedProviderIds` = `ani`, `nika`).
+ lib/nav.dart (C): every target is built with `language: settings.defaultAudio`, and `PlayerPage` receives `autoplay: settings.autoplay`.
+ lib/ui/player/player_page.dart (C): `bool autoplay = true`. On Android it sets `setMediaPlaybackRequiresUserGesture(!autoplay)`, so autoplay off leaves the provider's player waiting for a tap instead of starting the video by itself; playback, fullscreen and the provider list are unchanged.
+ lib/ui/settings/settings_page.dart (C): the two provider modes are one setting -- "Choose the fastest provider automatically" (`autoProvider`) and "I pick the provider myself" (`!autoProvider`), and picking a default provider with the radio switches the automatic choice off, as on the desktop. A Playback section holds "Default audio" (Sub/Dub/VOSTFR, key `defaultAudioField`) and "Autoplay" (key `autoplaySwitch`). Switch keys: `autoProviderSwitch`, `manualProviderSwitch`.
+diff --git a/lumora/mobile/README-mobile.md b/lumora/mobile/README-mobile.md
+index eaa8bad..d5dda92 100644
+--- a/lumora/mobile/README-mobile.md
++++ b/lumora/mobile/README-mobile.md
+@@ -76,9 +76,10 @@ merge cannot silently drop them.
+ 
+ `lib/data/providers_registry.dart` mirrors `lgl/streaming.py`: the same ids, the
+ same labels, the same embed URL templates, and the same TMDB-id / AniList-id
+-split. The defaults (`cinesrc` for films and series, `ani` for anime) come from
+-that module too. The template format and every current route are written down in
+-[`docs/mobile-providers.md`](docs/mobile-providers.md).
++split. It also adds the mobile-only anime provider `nika` (NikaStream), which is
++not in the desktop module. The defaults (`cinesrc` for films and series, `ani`
++for anime) come from that module too. The template format and every current
++route are written down in [`docs/mobile-providers.md`](docs/mobile-providers.md).
+ 
+ ## Shared contract
+ 
+diff --git a/lumora/mobile/docs/mobile-providers.md b/lumora/mobile/docs/mobile-providers.md
+index cda61f4..acbb276 100644
+--- a/lumora/mobile/docs/mobile-providers.md
++++ b/lumora/mobile/docs/mobile-providers.md
+@@ -1,16 +1,21 @@
+ # Mobile providers
+ 
+ `lib/data/providers_registry.dart` mirrors `lgl/streaming.py`: the same ids, the
+-same labels, the same embed URL templates, in the same order.
++same labels, the same embed URL templates, in the same order. It adds one
++mobile-only anime provider at the end, NikaStream (`nika`), which is not in
++`lgl/streaming.py`.
+ 
+ ```text
+ allProviders = cinesrc, rivestream, toflix, cinelite, framextv, atlantic,
+-               vidy, chillflix, vidcore, velarium, afterdusk, moonflix, ani
++               vidy, chillflix, vidcore, velarium, afterdusk, moonflix, ani,
++               nika
+ ```
+ 
+-`ani` is anime-only and last, as in `ANIME_PROVIDERS` (`PROVIDERS`, then `ani`).
+-`cinesrc` and `ani` are the PC defaults; nothing is enabled until the user turns
+-it on (`AppSettings.load()` seeds all of them on a first run).
++`ani` is anime-only and last among the PC providers, as in `ANIME_PROVIDERS`
++(`PROVIDERS`, then `ani`). `nika` is anime-only and follows `ani`. `cinesrc` and
++`ani` are the PC defaults; nothing is enabled until the user turns it on
++(`AppSettings.load()` seeds all of them on a first run; a saved provider list is
++kept as it is, so a new provider is not added to it silently).
+ 
+ ## `StreamProvider`
+ 
+@@ -20,6 +25,7 @@ it on (`AppSettings.load()` seeds all of them on a first run).
+ | `name` | `String` | Label from `LABELS` (`CineSrc`, `Rive`, `anipm.pk (anime)`, ...) |
+ | `urlTemplate` | `String` | Embed templates, one per kind, joined with `' | '` |
+ | `kinds` | `Set<MediaKind>` | Which of `movie`, `tv`, `anime` it can play |
++| `languages` | `Set<String>` | Audio tracks accepted in `{language}`; defaults to `sub`, `dub`, `vostfr` |
+ 
+ ## `urlTemplate` format
+ 
+@@ -49,7 +55,7 @@ holds a token after substitution makes `buildWatchUrl` throw.
+ | `{anilist}` | the AniList id | `MediaItem.anilistId` |
+ | `{season}` | the season number (1-based) | `buildWatchUrl(..., season:)` |
+ | `{episode}` | the episode number (1-based) | `buildWatchUrl(..., episode:)` |
+-| `{language}` | `sub`, `dub` or `vostfr` | `buildWatchUrl(..., language:)`, from Settings → Default audio (anything else becomes `sub`) |
++| `{language}` | `sub`, `dub` or `vostfr`, clamped to the provider's `languages` | `buildWatchUrl(..., language:)`, from Settings → Default audio (anything else, or a track the provider lacks, becomes `sub`) |
+ 
+ Which id a route uses is decided by the segment, not by the provider: a segment
+ containing `{anilist}` is keyed by `MediaItem.anilistId`, every other segment by
+@@ -73,6 +79,20 @@ id its route needs is refused, never turned into a URL with `0` or an empty id.
+ | `afterdusk` | `https://afterdusk.app/embed/movie/{id}` | `https://afterdusk.app/embed/tv/{id}/{season}/{episode}` | — |
+ | `moonflix` | `https://player.moonflix.website/movie/{id}` | `https://player.moonflix.website/tv/{id}/{season}/{episode}` | — |
+ | `ani` | — | — | `https://anipm.pk/embed/ani/{anilist}/{episode}/{language}` |
++| `nika` | — | — | `https://nikastream.blog/embed/ani/{anilist}/{episode}/{language}` |
++
++## Language and framing per provider
++
++`ani` accepts `sub`, `dub` and `vostfr`. `nika` (NikaStream) accepts `sub` and
++`dub` only: `buildWatchUrl` clamps the requested track with
++`cleanProviderAudioLanguage`, so a `vostfr` default still builds a `sub` URL for
++`nika` while `ani` keeps `vostfr`.
++
++Both `ani` and `nika` load inside the iframe wrapper in
++`lib/ui/player/embed_frame.dart` (`framedProviderIds`). anipm.pk redirects an
++unframed embed to its title page, and NikaStream expects an iframe (its raw
++`/embed/...` URL returned a Cloudflare 403 when opened as a top-level page in
++Stage 1 testing). Every other provider is loaded directly.
+ 
+ ## API
+ 
+diff --git a/lumora/mobile/lib/data/providers_registry.dart b/lumora/mobile/lib/data/providers_registry.dart
+index 31dd349..587b05d 100644
+--- a/lumora/mobile/lib/data/providers_registry.dart
++++ b/lumora/mobile/lib/data/providers_registry.dart
+@@ -2,12 +2,13 @@ import '../models/media_item.dart';
+ import '../models/stream_provider.dart';
+ 
+ /// Every media streaming provider the PC app offers, in PC order
+-/// (`lgl/streaming.py`: `PROVIDERS`, then the anime-only `ani`).
++/// (`lgl/streaming.py`: `PROVIDERS`, then the anime-only `ani`), followed by
++/// the mobile-only `nika` (NikaStream).
+ ///
+-/// The ids, labels and URL templates are copied from `lgl/streaming.py`
+-/// (`SPECS`, `movie_url`, `episode_url`, `anime_url`, `ani_url`). Templates are
+-/// per-kind segments joined with ` | `; see [StreamProvider.urlTemplate] and
+-/// `docs/mobile-providers.md`.
++/// The ids, labels and URL templates of the PC providers are copied from
++/// `lgl/streaming.py` (`SPECS`, `movie_url`, `episode_url`, `anime_url`,
++/// `ani_url`). Templates are per-kind segments joined with ` | `; see
++/// [StreamProvider.urlTemplate] and `docs/mobile-providers.md`.
+ const List<StreamProvider> allProviders = <StreamProvider>[
+   // lgl/streaming.py movie_url/episode_url: /embed/movie/<tmdb> and
+   // /embed/tv/<tmdb>?s=<season>&e=<episode>.
+@@ -121,10 +122,25 @@ const List<StreamProvider> allProviders = <StreamProvider>[
+     urlTemplate: 'https://anipm.pk/embed/ani/{anilist}/{episode}/{language}',
+     kinds: <MediaKind>{MediaKind.anime},
+   ),
++  // NikaStream is mobile-only (not in lgl/streaming.py). It is keyed by the
++  // verified AniList id, offers sub and dub only, and must load inside the
++  // iframe wrapper (`embed_frame.dart`): its docs recommend framing and a raw
++  // top-level load met a Cloudflare 403 in testing.
++  StreamProvider(
++    id: 'nika',
++    name: 'NikaStream (anime)',
++    urlTemplate:
++        'https://nikastream.blog/embed/ani/{anilist}/{episode}/{language}',
++    kinds: <MediaKind>{MediaKind.anime},
++    languages: <String>{'sub', 'dub'},
++  ),
+ ];
+ 
+-/// The audio tracks a provider may be asked for (`lgl/streaming.py`
++/// The audio tracks the shared `{language}` list offers (`lgl/streaming.py`
+ /// `LANGUAGES['ani']`), in the desktop's order.
++///
++/// A provider may accept fewer of them (see [StreamProvider.languages]):
++/// NikaStream has no `vostfr` route.
+ const List<String> audioLanguages = <String>['sub', 'dub', 'vostfr'];
+ 
+ /// How each track is written on screen (`lgl/streaming.py`
+@@ -146,6 +162,24 @@ String cleanAudioLanguage(Object? value) {
+   return audioLanguages.contains(text) ? text : defaultAudioLanguage;
+ }
+ 
++/// Clamps a requested track to one [provider] accepts.
++///
++/// Falls back to [defaultAudioLanguage] when the provider offers it, otherwise
++/// to the provider's first track. A provider that only lists `sub` and `dub`
++/// never receives `vostfr`.
++String cleanProviderAudioLanguage(StreamProvider provider, Object? value) {
++  final text = value is String ? value.trim().toLowerCase() : '';
++  if (provider.languages.contains(text)) {
++    return text;
++  }
++  if (provider.languages.contains(defaultAudioLanguage)) {
++    return defaultAudioLanguage;
++  }
++  return provider.languages.isEmpty
++      ? defaultAudioLanguage
++      : provider.languages.first;
++}
++
+ const Set<String> templateTokens = <String>{
+   '{id}',
+   '{anilist}',
+@@ -210,8 +244,10 @@ String? templateFor(StreamProvider provider, MediaKind kind) {
+ /// * TV uses `tmdbId` with [season] and [episode],
+ /// * anime uses `anilistId`, [episode] and [language].
+ ///
+-/// [language] is `sub`, `dub` or `vostfr`; anything else falls back to
+-/// [defaultAudioLanguage]. Only providers with a `{language}` segment use it.
++/// [language] is `sub`, `dub` or `vostfr`, clamped to a track the provider
++/// accepts ([cleanProviderAudioLanguage]): anything else falls back to
++/// [defaultAudioLanguage] when the provider offers it. Only providers with a
++/// `{language}` segment use it.
+ ///
+ /// Throws [ArgumentError] when the provider cannot play the item's kind, when
+ /// season/episode is below 1, or when the title has no id the selected route
+@@ -254,7 +290,7 @@ Uri buildWatchUrl(
+       .replaceAll('{anilist}', id.toString())
+       .replaceAll('{season}', season.toString())
+       .replaceAll('{episode}', episode.toString())
+-      .replaceAll('{language}', cleanAudioLanguage(language));
++      .replaceAll('{language}', cleanProviderAudioLanguage(provider, language));
+ 
+   // A template that still holds a placeholder is a registry bug; refuse it
+   // rather than load a broken player.
+diff --git a/lumora/mobile/lib/models/stream_provider.dart b/lumora/mobile/lib/models/stream_provider.dart
+index c5caa11..4a5e418 100644
+--- a/lumora/mobile/lib/models/stream_provider.dart
++++ b/lumora/mobile/lib/models/stream_provider.dart
+@@ -7,6 +7,7 @@ class StreamProvider {
+     required this.name,
+     required this.urlTemplate,
+     required this.kinds,
++    this.languages = const <String>{'sub', 'dub', 'vostfr'},
+   });
+ 
+   /// Stable id persisted in `AppSettings.enabledProviderIds`; the same key as
+@@ -35,6 +36,13 @@ class StreamProvider {
+   /// The kinds this provider can play.
+   final Set<MediaKind> kinds;
+ 
++  /// The audio tracks this provider accepts in a `{language}` segment.
++  ///
++  /// Providers that do not use the segment keep the shared list. `buildWatchUrl`
++  /// clamps the requested track to this set, so a provider that offers only
++  /// sub and dub never receives `vostfr`.
++  final Set<String> languages;
++
+   bool supports(MediaKind kind) => kinds.contains(kind);
+ }
+ 
+diff --git a/lumora/mobile/lib/ui/player/embed_frame.dart b/lumora/mobile/lib/ui/player/embed_frame.dart
+index 911edc7..3fcd872 100644
+--- a/lumora/mobile/lib/ui/player/embed_frame.dart
++++ b/lumora/mobile/lib/ui/player/embed_frame.dart
+@@ -2,13 +2,16 @@
+ ///
+ /// anipm.pk's developer docs say an embed must always be framed: opened as a
+ /// page it redirects to the title page instead of playing ("Always frame it").
+-/// The player therefore loads this wrapper, with the embed in a full-screen
++/// NikaStream documents its embeds as iframe-first too, and its raw
++/// `/embed/...` URL met a Cloudflare 403 when opened as a top-level page in
++/// testing, while the same URL played inside an iframe. The player therefore
++/// loads this wrapper for those providers, with the embed in a full-screen
+ /// `<iframe>`, instead of loading the embed URL as the top-level document.
+ ///
+-/// Only the anime provider is framed: every other provider plays correctly
+-/// when loaded directly, and its navigation policy stays exactly as it was.
+-/// The wrapper carries no `sandbox` attribute - the provider documents that a
+-/// sandboxed frame breaks its player.
++/// Only the providers listed in [framedProviderIds] are framed: every other
++/// provider plays correctly when loaded directly, and its navigation policy
++/// stays exactly as it was. The wrapper carries no `sandbox` attribute - the
++/// providers document that a sandboxed frame breaks their player.
+ library;
+ 
+ /// Real-looking HTTPS origin for the wrapper document.
+@@ -24,7 +27,7 @@ const String embedFrameAllow =
+     'screen-wake-lock';
+ 
+ /// Providers whose embeds must be framed rather than loaded as a page.
+-const Set<String> framedProviderIds = <String>{'ani'};
++const Set<String> framedProviderIds = <String>{'ani', 'nika'};
+ 
+ /// Whether [providerId]'s embeds have to be framed.
+ bool needsEmbedFrame(String providerId) =>
+diff --git a/lumora/mobile/lib/ui/player/player_page.dart b/lumora/mobile/lib/ui/player/player_page.dart
+index 9d030c1..830a42a 100644
+--- a/lumora/mobile/lib/ui/player/player_page.dart
++++ b/lumora/mobile/lib/ui/player/player_page.dart
+@@ -233,8 +233,9 @@ class _PlayerPageState extends State<PlayerPage> {
+ 
+   /// Loads [url] the way its provider expects.
+   ///
+-  /// anipm.pk redirects an embed opened as a page, so its embed goes inside a
+-  /// small framing document; every other provider is loaded directly.
++  /// anipm.pk redirects an embed opened as a page, and NikaStream expects an
++  /// iframe, so their embeds go inside a small framing document; every other
++  /// provider is loaded directly.
+   Future<void> _loadUrl(WebViewController controller, Uri url) {
+     if (needsEmbedFrame(_providerId ?? '')) {
+       return controller.loadHtmlString(
+diff --git a/lumora/mobile/test/data/providers_registry_test.dart b/lumora/mobile/test/data/providers_registry_test.dart
+index 1641b16..7963178 100644
+--- a/lumora/mobile/test/data/providers_registry_test.dart
++++ b/lumora/mobile/test/data/providers_registry_test.dart
+@@ -33,7 +33,7 @@ StreamProvider provider(String id) {
+ 
+ void main() {
+   group('registry', () {
+-    test('lists every PC provider in lgl/streaming.py order', () {
++    test('lists every PC provider in lgl/streaming.py order, then nika', () {
+       expect(
+         allProviders.map((p) => p.id).toList(),
+         <String>[
+@@ -50,6 +50,7 @@ void main() {
+           'afterdusk',
+           'moonflix',
+           'ani',
++          'nika',
+         ],
+       );
+     });
+@@ -59,6 +60,7 @@ void main() {
+       expect(provider('rivestream').name, 'Rive');
+       expect(provider('framextv').name, 'frameXTV');
+       expect(provider('ani').name, 'anipm.pk (anime)');
++      expect(provider('nika').name, 'NikaStream (anime)');
+     });
+ 
+     test('providerById returns null for an unknown id', () {
+@@ -108,6 +110,7 @@ void main() {
+         'cinelite',
+         'vidy',
+         'ani',
++        'nika',
+       ]);
+     });
+   });
+@@ -210,6 +213,78 @@ void main() {
+       );
+     });
+ 
++    test('builds the NikaStream AniList URL with sub and dub only', () {
++      expect(
++        buildWatchUrl(provider('nika'), anime(), episode: 12).toString(),
++        'https://nikastream.blog/embed/ani/4242/12/sub',
++      );
++      expect(
++        buildWatchUrl(
++          provider('nika'),
++          anime(),
++          episode: 12,
++          language: 'dub',
++        ).toString(),
++        'https://nikastream.blog/embed/ani/4242/12/dub',
++      );
++      // NikaStream has no vostfr route: it falls back to sub.
++      expect(
++        buildWatchUrl(
++          provider('nika'),
++          anime(),
++          episode: 12,
++          language: 'vostfr',
++        ).toString(),
++        'https://nikastream.blog/embed/ani/4242/12/sub',
++      );
++      expect(
++        buildWatchUrl(
++          provider('nika'),
++          anime(),
++          episode: 12,
++          language: 'klingon',
++        ).toString(),
++        'https://nikastream.blog/embed/ani/4242/12/sub',
++      );
++      // ani keeps its vostfr route.
++      expect(
++        buildWatchUrl(
++          provider('ani'),
++          anime(),
++          episode: 12,
++          language: 'vostfr',
++        ).toString(),
++        'https://anipm.pk/embed/ani/4242/12/vostfr',
++      );
++    });
++
++    test('nika is anime-only, AniList keyed and sub/dub only', () {
++      final nika = provider('nika');
++      expect(nika.kinds, <MediaKind>{MediaKind.anime});
++      expect(
++        templateFor(nika, MediaKind.anime),
++        'https://nikastream.blog/embed/ani/{anilist}/{episode}/{language}',
++      );
++      expect(nika.languages, <String>{'sub', 'dub'});
++      expect(provider('ani').languages, <String>{'sub', 'dub', 'vostfr'});
++      // The route uses the AniList id, never the TMDB id.
++      final url = buildWatchUrl(
++        nika,
++        anime(anilistId: 52991, tmdbId: 99),
++        episode: 2,
++      );
++      expect(url.toString(), 'https://nikastream.blog/embed/ani/52991/2/sub');
++      expect(url.toString(), isNot(contains('/99/')));
++      expect(
++        () => buildWatchUrl(nika, anime(anilistId: null)),
++        throwsA(isA<MissingMediaIdException>()),
++      );
++      expect(
++        () => buildWatchUrl(nika, movie()),
++        throwsA(isA<ArgumentError>()),
++      );
++    });
++
+     test('rejects a provider that cannot play the kind', () {
+       expect(
+         () => buildWatchUrl(provider('ani'), movie()),
+diff --git a/lumora/mobile/test/data/settings_store_test.dart b/lumora/mobile/test/data/settings_store_test.dart
+index 44c3d4c..6a08c12 100644
+--- a/lumora/mobile/test/data/settings_store_test.dart
++++ b/lumora/mobile/test/data/settings_store_test.dart
+@@ -135,10 +135,20 @@ void main() {
+     final settings = await AppSettings.load();
+     expect(settings.enabledProviderIds, AppSettings.defaultProviderIds);
+     expect(settings.enabledProviderIds.first, 'cinesrc');
+-    expect(settings.enabledProviderIds.last, 'ani');
++    expect(settings.enabledProviderIds, contains('ani'));
++    expect(settings.enabledProviderIds.last, 'nika');
+     expect(settings.defaultProviderId, isNull);
+   });
+ 
++  test('load keeps a stored list without adding newly known providers', () async {
++    SharedPreferences.setMockInitialValues(<String, Object>{
++      AppSettings.keyEnabledProviderIds: <String>['cinesrc', 'ani'],
++    });
++    final settings = await AppSettings.load();
++    expect(settings.enabledProviderIds, <String>['cinesrc', 'ani']);
++    expect(settings.isProviderEnabled('nika'), isFalse);
++  });
++
+   test('load drops provider ids this build no longer knows', () async {
+     final settings = AppSettings(
+       enabledProviderIds: <String>['cinesrc', 'gone'],
+diff --git a/lumora/mobile/test/nav_test.dart b/lumora/mobile/test/nav_test.dart
+index 14f1631..947eab6 100644
+--- a/lumora/mobile/test/nav_test.dart
++++ b/lumora/mobile/test/nav_test.dart
+@@ -233,6 +233,55 @@ void main() {
+       expect(targets.map((t) => t.providerId), <String>['ani', 'toflix']);
+     });
+ 
++    test('anime adds nika in the user order after anipm.pk', () {
++      final settings = AppSettings(
++        enabledProviderIds: <String>['toflix', 'nika', 'ani'],
++      );
++      final targets = playbackTargets(
++        PlaybackPlan(item: anime()),
++        settings,
++        episode: 3,
++      );
++      expect(targets.map((t) => t.providerId), <String>[
++        'ani',
++        'toflix',
++        'nika',
++      ]);
++      expect(
++        targets.last.url.toString(),
++        'https://nikastream.blog/embed/ani/4242/3/sub',
++      );
++    });
++
++    test('nika gets sub or dub only, while ani keeps vostfr', () {
++      final settings = AppSettings(
++        enabledProviderIds: <String>['ani', 'nika'],
++        defaultAudio: 'vostfr',
++      );
++      final targets = playbackTargets(
++        PlaybackPlan(item: anime()),
++        settings,
++        episode: 3,
++      );
++      expect(
++        targets.firstWhere((t) => t.providerId == 'ani').url.toString(),
++        'https://anipm.pk/embed/ani/4242/3/vostfr',
++      );
++      expect(
++        targets.firstWhere((t) => t.providerId == 'nika').url.toString(),
++        'https://nikastream.blog/embed/ani/4242/3/sub',
++      );
++      final dub = playbackTargets(
++        PlaybackPlan(item: anime()),
++        AppSettings(enabledProviderIds: <String>['nika'], defaultAudio: 'dub'),
++        episode: 3,
++      );
++      expect(
++        dub.single.url.toString(),
++        'https://nikastream.blog/embed/ani/4242/3/dub',
++      );
++    });
++
+     test('a film uses the default provider', () {
+       final settings = AppSettings(
+         enabledProviderIds: <String>['cinesrc', 'rivestream'],
+diff --git a/lumora/mobile/test/ui/player/embed_frame_test.dart b/lumora/mobile/test/ui/player/embed_frame_test.dart
+index 5b8d825..a60016b 100644
+--- a/lumora/mobile/test/ui/player/embed_frame_test.dart
++++ b/lumora/mobile/test/ui/player/embed_frame_test.dart
+@@ -43,12 +43,37 @@ void main() {
+     test('escaping handles every character that matters', () {
+       expect(escapeHtmlAttribute('<&>"\''), '&lt;&amp;&gt;&quot;&#39;');
+     });
++
++    test('frames the NikaStream embed full screen', () {
++      final html = buildEmbedFrameHtml(
++        Uri.parse('https://nikastream.blog/embed/ani/52991/1/sub'),
++      );
++      expect(html, startsWith('<!doctype html>'));
++      expect(
++        html,
++        contains(
++          '<iframe src="https://nikastream.blog/embed/ani/52991/1/sub"',
++        ),
++      );
++      expect(
++        html,
++        contains(
++          'allow="autoplay; fullscreen; picture-in-picture; '
++          'encrypted-media; screen-wake-lock"',
++        ),
++      );
++      expect(html, contains('allowfullscreen'));
++      expect(html, isNot(contains('sandbox')));
++    });
+   });
+ 
+   group('needsEmbedFrame', () {
+-    test('ani only', () {
++    test('ani and nika only', () {
+       expect(needsEmbedFrame('ani'), isTrue);
+       expect(needsEmbedFrame(' ANI '), isTrue);
++      expect(needsEmbedFrame('nika'), isTrue);
++      expect(needsEmbedFrame(' NIKA '), isTrue);
++      expect(framedProviderIds, containsAll(<String>['ani', 'nika']));
+       for (final other in <String>[
+         'cinesrc',
+         'rivestream',
+@@ -81,6 +106,10 @@ void main() {
+         isEmbedFrameDocumentUrl('https://anipm.pk/embed/ani/1/1/sub'),
+         isFalse,
+       );
++      expect(
++        isEmbedFrameDocumentUrl('https://nikastream.blog/embed/ani/1/1/sub'),
++        isFalse,
++      );
+       expect(
+         isEmbedFrameDocumentUrl('https://player.lumora.app.evil/'),
+         isFalse,
+-- 
+2.43.0
+
