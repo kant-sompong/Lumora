@@ -17,7 +17,7 @@ provider. The desktop registry is unchanged.
  .../test/data/providers_registry_test.dart    | 77 ++++++++++++++++++-
  .../mobile/test/data/settings_store_test.dart | 12 ++-
  lumora/mobile/test/nav_test.dart              | 49 ++++++++++++
- .../test/ui/player/embed_frame_test.dart      | 31 ++++++++-
+ .../test/ui/player/embed_frame_test.dart      | 31 +++++++-
  11 files changed, 263 insertions(+), 31 deletions(-)
 
 diff --git a/docs/mobile-contract.md b/docs/mobile-contract.md
