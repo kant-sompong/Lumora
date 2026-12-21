@@ -226,10 +226,26 @@ for `darkBackground`/`darkSurface`/`dividerColor` change in that slice only.
 | `purple.900` | `#5B21B6` | Logo end stop, chip selected fill |
 | `purple.950` | `#1F0B47` | Deep glow base, selection wash source |
 
-Notes: `accentText` stays a readability colour, not a decorative one. For a
-user-picked non-purple accent, derive `accentText` and `accentFill` with the
-existing `filled()` contrast loop instead of using a fixed purple
-(decision D3).
+Notes: `accentText` and `accentFill` are two separate roles with two separate
+contrast rules. Do not reuse `filled()` for both.
+
+- **`accentFill(accent)`** makes labels readable on filled controls. It
+  darkens the accent in small steps until white (or the `onAccent()` ink)
+  reaches at least 4.5:1 on the fill. Default: `#7C3AED` with white at
+  5.70:1. It never chooses text ink for an unfilled surface.
+- **`accentText(accent)`** makes accent-coloured text readable on the
+  surfaces where that text sits. It tests the accent itself and, when that
+  fails, moves the colour away from the surface until contrast passes. For the
+  dark theme, start from the accent, blend toward white in 2 % steps until it
+  reaches at least 4.5:1 against every text surface: `surface.canvas`,
+  `surface.card`, `surface.raised`, `surface.high` and the selected-chip wash
+  (`#2E234B`). For the light theme, blend toward black in 2 % steps until it
+  reaches at least 4.5:1 against `#FFFFFF`, `#F4F5F8` and `#ECEEF2`. It never
+  changes the fill colour.
+- The default purple maps `accentText` to `purple.300` `#B9A2FF`. That value
+  already passes on every dark surface (lowest 6.63:1 on the selected-chip
+  wash). A custom accent uses `accentText()` and gets only a value that passes
+  the check (decision D3).
 
 ### 2.3 Status and semantic colours
 
@@ -250,7 +266,7 @@ existing `filled()` contrast loop instead of using a fixed purple
 |---|---|---|---|
 | `gradient.orbGlow` | Radial, centre `#A78BFA` 22 % → `#A78BFA` 0 %, radius 210/1024 of mark | Brand mark / Home wordmark, empty-state icon glow, selected accent swatch halo | Posters, list rows, player video, text backgrounds |
 | `gradient.heroScrim` | Linear top→bottom: `#0C0B12` 0 % → `#0C0B12` 15 % → `#0C0B12` 85 % → `#0C0B12` 100 % with alpha ramp `0x00` → `0x66` → `0xF2` → `0xFF` | Detail backdrop, Home featured header, season header backdrop | Everywhere else |
-| `gradient.accentWash` | `accent` at 18 % alpha blended over `surface.high` (`#8557EA` over `#1B1828` = `#2E234B`) | Selected chip, selected provider row, selected episode | Large page backgrounds |
+| `gradient.accentWash` | `accent` at 18 % alpha blended over `surface.raised` (`#1B1828`): `#8557EA` at 18 % over `#1B1828` = `#2E234B` | Selected chip, selected provider row, selected episode | Large page backgrounds |
 | `gradient.brandBar` | Horizontal `#5B21B6` 0 % → `#7C3AED` 55 % → `#9B6CFA` 100 % | Only the 2 px active-tab indicator or slim brand accent line | Buttons, cards, app bar backgrounds |
 
 Rule: no gradient on text or on scrollable large surfaces. Filled buttons are
@@ -345,10 +361,11 @@ Dark surfaces:
 | card `#14121D` | 16.59 | 9.06 | 5.86 | 8.53 | 9.63 | 11.09 | 6.69 | 11.36 | 18.52 |
 | raised `#1B1828` | 15.57 | 8.51 | 5.51 | 8.01 | 9.04 | 10.41 | 6.29 | 10.66 | 17.39 |
 | high `#272238` | 13.71 | 7.49 | 4.85 | 7.05 | 7.96 | 9.17 | 5.53 | 9.39 | 15.30 |
-| selected chip `#2E234B` | 12.90 | 7.05 | 4.56 | 6.63 | 7.49 | 8.63 | 5.21 | 8.83 | 14.40 |
+| selected chip = accentWash over `surface.raised` `#2E234B` | 12.90 | 7.05 | 4.56 | 6.63 | 7.49 | 8.63 | 5.21 | 8.83 | 14.40 |
 
 All normal text on every surface clears AA (4.5:1). Prefer secondary or
-primary text on the selected chip.
+primary text on the selected chip. The selected chip is the 18 % accent wash
+over `surface.raised`, not over `surface.high` (that blend would be `#382C58`).
 Text is never placed on `border.subtle` (`#948DAA` there is 4.41:1).
 
 Fill contrasts:
@@ -373,10 +390,10 @@ warning `#B45309` 4.32 on hover → use `#92400E` on hover if needed; danger
 ## 3. Component inventory
 
 States listed as: default / loading-skeleton / empty / error / pressed /
-focused / selected or disabled where relevant. "Pressed" uses
-`accentWash`/`surface.high`; "focused" uses a 2 dp `#8557EA` or
-`border.strong` outline with 2 dp offset and `InkWell` hover/focus paint only
-inside the component bounds.
+focused / selected or disabled where relevant. "Selected" uses
+`gradient.accentWash` (18 % accent over `surface.raised`); "pressed" uses
+`surface.high`; "focused" uses a 2 dp `#8557EA` or `border.strong` outline with
+2 dp offset and `InkWell` hover/focus paint only inside the component bounds.
 
 | Component | Screens | States | Notes |
 |---|---|---|---|
@@ -505,10 +522,12 @@ How each proposed effect stays within budget: page transition = single fade +
 one small pre-defined radial gradient; haptics = platform channel call, no
 frame work.
 
-Verification for later slices: profile build on a physical low-end device or
-emulator with `flutter run --profile`, check raster/build times in DevTools
-for Home scroll, Search grid, Detail, and poster→detail transition. Stage 1
-did not run this.
+Verification for later slices: no specific low-end Android device is
+available (decision D7). Profile a representative Android device or emulator
+when one is available with `flutter run --profile`, check raster/build times
+in DevTools for Home scroll, Search grid, Detail, and poster→detail
+transition, and record the actual device model, Android version and build
+mode in the report. Stage 1 did not run this.
 
 ---
 
@@ -581,18 +600,19 @@ reference machine.
 
 | Slice | Branch | Owns (exact files) | Depends on | Notes |
 |---|---|---|---|---|
-| 0. Audit + design system (this) | `feature/mobile-design-system` | `docs/mobile-design-system.md`, `docs/mobile-design/` | — | Docs only. |
-| 1. Design tokens + theme primitives | `feature/mobile-design-tokens` | `lumora/mobile/lib/theme/lumora_theme.dart`, new `lumora/mobile/lib/theme/lumora_tokens.dart` (optional split), `lumora/mobile/test/data/lumora_theme_test.dart`, new `lumora/mobile/test/data/lumora_tokens_test.dart` | Slice 0 approved | Adds new surface/accent/text/motion tokens, typography, radii, `PageTransitionsTheme`, lightFaint fix. Updates the locked old dark hex expectations in the theme test. Does not touch `app.dart` or any screen. |
+| 0. Audit + design system (this) | `feature/mobile-design-system` | `docs/mobile-design-system.md`, `docs/mobile-design/` | — | Docs only. No screen work starts until final approval. |
+| 1. Design tokens + theme primitives | `feature/mobile-design-tokens` | `lumora/mobile/lib/theme/lumora_theme.dart`, new `lumora/mobile/lib/theme/lumora_tokens.dart` (optional split), `lumora/mobile/test/data/lumora_theme_test.dart`, new `lumora/mobile/test/data/lumora_tokens_test.dart` | Slice 0 final approval | Replaces the old dark palette as confirmed in D1. Adds new surface/accent/text/motion tokens, typography, radii, `PageTransitionsTheme`, separate `accentFill()`/`accentText()` logic (D3) and the `lightFaint` fix (D6). System fonts only (D2). Updates the locked old dark hex expectations in the theme test. Does not touch `app.dart` or any screen. |
 | 2. Shared mobile components | `feature/mobile-design-components` | new `lumora/mobile/lib/ui/common/*.dart` (button, chip, image, skeleton, state views, section header, status badge), new `lumora/mobile/test/ui/common/*.dart` | Slice 1 | New files only. No existing screen imports change yet. |
 | 3. Home + Search + media widgets | `feature/mobile-design-home-search` | `lumora/mobile/lib/ui/media/media_home_page.dart`, `media_search_page.dart`, `lib/ui/media/widgets/poster_card.dart`, `shelf_row.dart`, `state_views.dart`, `media_colors.dart`, new `lib/ui/media/widgets/*`; tests `test/ui/media/media_home_page_test.dart`, `media_search_page_test.dart`, `poster_card_test.dart`, `media_extras_test.dart`, `goldens_test.dart` | Slice 2 | Finalises `PosterCard`, `ShelfRow`, state views as public API for Detail. Adds Hero wrapper on poster. Regenerates home/search goldens locally. |
 | 4. Detail | `feature/mobile-design-detail` | `lumora/mobile/lib/ui/media/media_detail_page.dart`, new `lib/ui/media/widgets/detail_*.dart`; tests `test/ui/media/media_detail_page_test.dart`, `media_extras_test.dart` (logo/uiScale parts), `goldens_test.dart` (detail cases) | Slice 3 (for shared media widgets) | `media_extras_test.dart` is shared with slice 3 — sequence: merge slice 3 first, then slice 4, or split the test file by agreement. Hero from poster, new hero/backdrop, season/episode browser. |
-| 5. Settings | `feature/mobile-design-settings` | `lumora/mobile/lib/ui/settings/settings_page.dart`, `provider_health_view.dart`, new `lib/ui/settings/*.dart`; tests `test/ui/settings/settings_page_test.dart`, `test/ui/settings/goldens/settings_page_golden_test.dart`, `provider_order_test.dart` (only if needed) | Slice 2 | Can run in parallel with 3/4 (disjoint files). Confirm Agent C has no open edits in `lib/ui/settings/` before branching. Regenerates settings goldens locally. |
-| 6. Calendar | `feature/mobile-design-calendar` | `lumora/mobile/lib/ui/calendar/calendar_page.dart`, new `lib/ui/calendar/*.dart`; `test/ui/calendar/calendar_page_test.dart` | Slice 2 **and Agent C's calendar work merged** | Must wait for Agent C. Do not edit `lib/ui/player/` or `lib/ui/settings/`. |
-| 7. Player + panel | `feature/mobile-design-player` | `lumora/mobile/lib/ui/player/player_page.dart`, `player_panel.dart`; tests `test/ui/player/player_page_test.dart` | Slice 2 **and Agent C's player work merged** | Must wait for Agent C. Apply tokens to panel/handle, keep keys, sizes, orientation, back and one-WebView behaviour. |
-| 8. Bottom navigation (optional, decision D5) | `feature/mobile-bottom-nav` | `lumora/mobile/lib/app.dart`, `lib/nav.dart`, new `lib/ui/shell/app_shell.dart`; `lib/ui/media/media_home_page.dart` (remove duplicate app-bar actions if accepted), `media_search_page.dart` (autofocus flag); tests `test/nav_test.dart`, `test/ui/media/media_home_page_test.dart`, `media_search_page_test.dart`, `test/ui/calendar/calendar_page_test.dart`, `test/ui/settings/settings_page_test.dart`, new `test/ui/shell/*` | Slices 3, 5, 6 done; after 7 is optional | Single owner of all touched files. Must not run in parallel with any of 3–7. Architectural changes below. |
+| 5. Settings | `feature/mobile-design-settings` | `lumora/mobile/lib/ui/settings/settings_page.dart`, `provider_health_view.dart`, new `lib/ui/settings/*.dart`; tests `test/ui/settings/settings_page_test.dart`, `test/ui/settings/goldens/settings_page_golden_test.dart`, `provider_order_test.dart` (only if needed) | Slice 2, plus Agent C's report confirming no open edits in `lib/ui/settings/` (D8) | Can run in parallel with 3 (disjoint files) after that confirmation. Regenerates settings goldens locally. |
+| 6. Calendar | `feature/mobile-design-calendar` | `lumora/mobile/lib/ui/calendar/calendar_page.dart`, new `lib/ui/calendar/*.dart`; `test/ui/calendar/calendar_page_test.dart` | Slice 2 **and Agent C's calendar report; do not assume its branch has merged** | Must wait for Agent C's report and merge before assigning this slice. Do not edit `lib/ui/player/` or `lib/ui/settings/`. |
+| 7. Player + panel | `feature/mobile-design-player` | `lumora/mobile/lib/ui/player/player_page.dart`, `player_panel.dart`; tests `test/ui/player/player_page_test.dart` | Slice 2 **and Agent C's player report; do not assume its branch has merged** | Must wait for Agent C's report and merge before assigning this slice. Apply tokens to panel/handle, keep keys, sizes, orientation, back and one-WebView behaviour. |
+| 8. Bottom navigation (optional later slice, approved in D5) | `feature/mobile-bottom-nav` | `lumora/mobile/lib/app.dart`, `lib/nav.dart`, new `lib/ui/shell/app_shell.dart`; `lib/ui/media/media_home_page.dart` (remove duplicate app-bar actions if accepted), `media_search_page.dart` (autofocus flag); tests `test/nav_test.dart`, `test/ui/media/media_home_page_test.dart`, `media_search_page_test.dart`, `test/ui/calendar/calendar_page_test.dart`, `test/ui/settings/settings_page_test.dart`, new `test/ui/shell/*` | Slices 3, 5 and 6 done; after 7 is optional. Wait for Agent C's reports before touching `app.dart`/`nav.dart` | Four destinations: Home, Search, Calendar, Settings. Hidden on Detail and Player. Single owner of all touched files. Must not run in parallel with any of 3–7. Architectural changes below. |
 
-Parallel safety: after slices 1 and 2 are merged, slices 3, 5, and (after
-Agent C merges) 6 and 7 touch disjoint directories. Slice 4 waits for slice 3
+Parallel safety: after slices 1 and 2 are merged, slices 3 and 5 touch
+disjoint directories. Slices 6 and 7 start only after Agent C's reports and
+merges (D8), then touch disjoint directories. Slice 4 waits for slice 3
 because both use `media_extras_test.dart` and the final media widget API.
 Slice 8 is last because it changes navigation entry points and shared
 `app.dart`/`nav.dart`.
@@ -622,13 +642,14 @@ existing four screens changes the app shell, not the screens' content:
 
 ---
 
-## 8. Risks and decisions needed
+## 8. Risks and confirmed decisions
 
 **Risks**
 
 1. **Agent C overlap.** `lib/ui/player/` and `lib/ui/calendar/` are being
-   edited now. Slices 6 and 7 must wait for those branches to merge; any
-   rebase can change line numbers and tests.
+   edited now. Slices 6 and 7 must wait for Agent C's reports and cannot
+   assume the branches have merged (D8); any rebase can change line numbers
+   and tests.
 2. **Locked theme tests.** `test/data/lumora_theme_test.dart` asserts old dark
    surface hex values (`#0F1014`, `#16181D`, `#2A2D36`). The token slice
    changes these expectations deliberately; CI will fail until that slice
@@ -637,47 +658,48 @@ existing four screens changes the app shell, not the screens' content:
    must regenerate them on the reference machine; CI does not cover goldens,
    so a stale PNG can slip through locally.
 4. **Custom accents.** The app allows six accents plus future custom ones.
-   Fixed purple `accentText` conflicts with Teal/Amber/Rose. Contrast guard
-   `filled()`/`onAccent()` must remain; deriving `accentText` needs care to
-   keep the default purple look and all existing accent tests green.
+   Fixed purple `accentText` conflicts with Teal/Amber/Rose. The contrast guard
+   `filled()`/`onAccent()` stays for fills. `accentText()` is a separate
+   contrast function (D3). It must keep the default purple look and all
+   existing accent tests green.
 5. **Text scale 1.6 + UI scale 1.3.** Dense rows (episode tiles, provider
    tiles, shelf heights) are easy to overflow. Every slice must keep the
    existing overflow tests green and add layout checks where a new fixed
    height is introduced.
-6. **Performance claims.** Mobile performance must be measured on a real
-   low-end device/profile build in later slices; stage 1 did not run any
-   device test.
-7. **Light theme.** The new tokens are dark-first. Light mode is preserved
-   with its current palette plus the `lightFaint` fix; if light is meant to
-   get the same Eclipse depth, that is extra work and a separate decision.
+6. **Performance claims.** Mobile performance must be measured on a
+   representative Android device in a profile build when one is available, and
+   the actual device and environment must be reported (D7). Stage 1 did not
+   run any device test.
+7. **Light theme.** The new tokens are dark-first. Light mode keeps the
+   current palette plus the `lightFaint` fix (D6); a deeper light redesign is
+   not part of this plan.
 8. **Android system UI.** Edge-to-edge defaults and status bar icon colour
    must be verified on API 26+ devices; AppBar colour currently paints behind
    the status bar.
 
-**Decisions needed from you**
+**Decisions confirmed by review**
 
-- **D1 — Approach to the old theme hex values.** OK to replace the old dark
-  surface values with the Eclipse palette in slice 1 and update
-  `lumora_theme_test.dart` in the same PR? (Recommended: yes, mobile only.)
-- **D2 — Fonts.** Keep the system font only (recommended: no new dependency,
-  no APK size growth), or do you want a bundled font? A bundled font needs
-  `pubspec.yaml` changes and your approval.
-- **D3 — Accent text with non-purple accents.** Derive `accentText` from the
-  chosen accent with contrast guard (recommended), or keep fixed
-  `#B9A2FF`/`#A78BFA` as today?
-- **D4 — Art-inspired backdrop.** Confirm no blur on mobile; hero backdrop =
-  darkened artwork with gradient scrim (recommended for low-end Android), not
-  a blurred copy like desktop.
-- **D5 — Bottom navigation.** Do you want it as slice 8? Confirm removing
-  Home's three AppBar action icons, making Search non-autofocus as a tab, and
-  changing `openSettings` to switch tabs inside the shell.
-- **D6 — Light theme scope.** Keep the current light palette with only the
-  contrast fix (recommended), or redesign light alongside dark in slice 1?
-- **D7 — Performance device.** Which low-end Android device/API level should
-  later slices be profiled on, if any?
-- **D8 — Agent C coordination.** When will the player and calendar branches
-  merge, and does Agent C also hold edits in `lib/ui/settings/` or `lib/app.dart`
-  that I should wait for before slices 5 and 8?
+- **D1 — Old theme hex values.** Confirmed: slice 1 replaces the old dark
+  palette with the Eclipse palette and updates `lumora_theme_test.dart` in the
+  same PR.
+- **D2 — Fonts.** Confirmed: system fonts only. No new dependency and no
+  `pubspec.yaml` change.
+- **D3 — Accent text.** Confirmed: derive `accentText` independently with its
+  own contrast check (section 2.2). Keep it separate from `accentFill` and
+  `filled()`.
+- **D4 — Art-inspired backdrop.** Confirmed: no blur on mobile. The hero
+  backdrop is darkened artwork with the gradient scrim.
+- **D5 — Bottom navigation.** Confirmed as an optional later slice (slice 8).
+  Four destinations: Home, Search, Calendar and Settings. Keep the bar hidden
+  on Detail and Player.
+- **D6 — Light theme.** Confirmed: preserve the existing light palette and
+  apply only the documented `lightFaint` contrast correction.
+- **D7 — Performance device.** Confirmed: no specific low-end Android device
+  is available. Profile a representative device when possible and report the
+  actual model, Android version and build mode.
+- **D8 — Agent C coordination.** Confirmed: wait for Agent C's player and
+  calendar reports before assigning overlapping files. Do not assume that its
+  branches have merged.
 
 ---
 
