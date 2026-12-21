@@ -185,6 +185,47 @@ void main() {
     }
   });
 
+  test('ColorScheme foregrounds clear AA against accent for every preset', () {
+    for (final accent in <Color>[LumoraTheme.accent, ...accentPresets]) {
+      for (final theme in <ThemeData>[
+        LumoraTheme.dark(accent),
+        LumoraTheme.light(accent),
+      ]) {
+        final scheme = theme.colorScheme;
+        expect(
+          LumoraTheme.contrastRatio(scheme.onPrimary, scheme.primary),
+          greaterThanOrEqualTo(4.5),
+          reason: 'onPrimary on primary for $accent',
+        );
+        expect(
+          LumoraTheme.contrastRatio(scheme.onSecondary, scheme.secondary),
+          greaterThanOrEqualTo(4.5),
+          reason: 'onSecondary on secondary for $accent',
+        );
+      }
+    }
+  });
+
+  test('filled controls use the fill foreground against the fill', () {
+    for (final accent in <Color>[LumoraTheme.accent, ...accentPresets]) {
+      for (final theme in <ThemeData>[
+        LumoraTheme.dark(accent),
+        LumoraTheme.light(accent),
+      ]) {
+        final style = theme.filledButtonTheme.style!;
+        final background = style.backgroundColor?.resolve(<WidgetState>{});
+        final foreground = style.foregroundColor?.resolve(<WidgetState>{});
+        expect(background, LumoraTheme.accentFill(accent));
+        expect(foreground, LumoraTheme.onAccent(background!));
+        expect(
+          LumoraTheme.contrastRatio(foreground!, background),
+          greaterThanOrEqualTo(4.5),
+          reason: 'filled button label for $accent',
+        );
+      }
+    }
+  });
+
   test('accentWash uses surface.raised as its base', () {
     expect(
       LumoraTheme.accentWash(

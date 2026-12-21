@@ -238,6 +238,9 @@ abstract final class LumoraTheme {
   }) {
     final fill = accentFill(accent);
     final onFill = onAccent(fill);
+    // `primary`/`secondary` are the original accent, not `fill`, so their
+    // foreground must be checked against the accent itself.
+    final onAccentColor = onAccent(accent);
     final onDanger = onAccent(danger);
 
     final base = ThemeData(
@@ -249,9 +252,9 @@ abstract final class LumoraTheme {
             brightness: brightness,
           ).copyWith(
             primary: accent,
-            onPrimary: onFill,
+            onPrimary: onAccentColor,
             secondary: accent,
-            onSecondary: onFill,
+            onSecondary: onAccentColor,
             surface: surface,
             onSurface: text,
             surfaceContainerHighest: raised,
