@@ -1,3 +1,6 @@
+// GENERATED FILE - do not edit by hand.
+// Run `python3 design/tokens/generate.py` after editing
+// `design/tokens/tokens.json`.
 import 'package:flutter/material.dart';
 
 /// Spacing scale from `lgl/theme.py` (`SPACE`): 4, 8, 16, 24, 32, 48.
@@ -134,11 +137,22 @@ abstract final class LumoraMotion {
   static const Curve imageFadeCurve = Curves.easeOut;
 }
 
+/// Typeface roles from `docs/redesign/CONTRACT.md`.
+///
+/// [LumoraType] uses [display] for the title family role and [body] for
+/// the body family role. No font package or font asset is added.
+abstract final class LumoraTypeFace {
+  static const String display = 'serif';
+  static const String body = 'sans-serif';
+}
+
 /// Typography scale (`section 2.5`). Colours are applied by the theme.
 ///
-/// No font package: the platform system font is used.
+/// Styles use [LumoraTypeFace.display] or [LumoraTypeFace.body] from their
+/// `familyRole` token. No font package: platform families are used.
 abstract final class LumoraType {
   static const TextStyle display = TextStyle(
+    fontFamily: LumoraTypeFace.display,
     fontSize: 28,
     height: 34 / 28,
     fontWeight: FontWeight.w700,
@@ -146,6 +160,7 @@ abstract final class LumoraType {
   );
 
   static const TextStyle headlineSmall = TextStyle(
+    fontFamily: LumoraTypeFace.display,
     fontSize: 22,
     height: 28 / 22,
     fontWeight: FontWeight.w700,
@@ -153,42 +168,49 @@ abstract final class LumoraType {
   );
 
   static const TextStyle pageTitle = TextStyle(
+    fontFamily: LumoraTypeFace.display,
     fontSize: 20,
     height: 26 / 20,
     fontWeight: FontWeight.w700,
   );
 
   static const TextStyle titleLarge = TextStyle(
+    fontFamily: LumoraTypeFace.display,
     fontSize: 18,
     height: 24 / 18,
     fontWeight: FontWeight.w700,
   );
 
   static const TextStyle titleMedium = TextStyle(
+    fontFamily: LumoraTypeFace.display,
     fontSize: 16,
     height: 22 / 16,
     fontWeight: FontWeight.w700,
   );
 
   static const TextStyle titleSmall = TextStyle(
+    fontFamily: LumoraTypeFace.display,
     fontSize: 14,
     height: 19 / 14,
     fontWeight: FontWeight.w600,
   );
 
   static const TextStyle bodyLarge = TextStyle(
+    fontFamily: LumoraTypeFace.body,
     fontSize: 15,
     height: 22 / 15,
     fontWeight: FontWeight.w400,
   );
 
   static const TextStyle bodyMedium = TextStyle(
+    fontFamily: LumoraTypeFace.body,
     fontSize: 13,
     height: 19 / 13,
     fontWeight: FontWeight.w400,
   );
 
   static const TextStyle bodySmall = TextStyle(
+    fontFamily: LumoraTypeFace.body,
     fontSize: 11,
     height: 15 / 11,
     fontWeight: FontWeight.w500,
@@ -196,6 +218,7 @@ abstract final class LumoraType {
   );
 
   static const TextStyle label = TextStyle(
+    fontFamily: LumoraTypeFace.body,
     fontSize: 13,
     height: 16 / 13,
     fontWeight: FontWeight.w600,
@@ -203,6 +226,7 @@ abstract final class LumoraType {
   );
 
   static const TextStyle chipLabel = TextStyle(
+    fontFamily: LumoraTypeFace.body,
     fontSize: 12,
     height: 16 / 12,
     fontWeight: FontWeight.w600,
@@ -210,6 +234,7 @@ abstract final class LumoraType {
   );
 
   static const TextStyle overline = TextStyle(
+    fontFamily: LumoraTypeFace.body,
     fontSize: 11,
     height: 14 / 11,
     fontWeight: FontWeight.w600,
@@ -217,9 +242,81 @@ abstract final class LumoraType {
   );
 
   static const TextStyle caption = TextStyle(
+    fontFamily: LumoraTypeFace.body,
     fontSize: 11,
     height: 14 / 11,
     fontWeight: FontWeight.w400,
     letterSpacing: 0.1,
   );
+}
+
+/// Cross-platform motion tokens from `docs/redesign/CONTRACT.md`.
+///
+/// [LumoraMotion] keeps the existing mobile Eclipse durations; these are
+/// the shared redesign motion scale.
+abstract final class LumoraSharedMotion {
+  static const Duration fast = Duration(milliseconds: 120);
+  static const Duration base = Duration(milliseconds: 220);
+  static const Duration slow = Duration(milliseconds: 420);
+  static const Cubic easeOut = Cubic(0.22, 1.0, 0.36, 1.0);
+}
+
+/// Elevation steps from `docs/mobile-design-system.md` section 2.8.
+abstract final class LumoraElevation {
+  static const double borderWidth = 1;
+  static const Color borderColor = Color(0xFF2E2940);
+  static const Color level1Surface = Color(0xFF1B1828);
+  static const Color level2ShadowColor = Color(0xFF000000);
+  static const double level2ShadowOpacity = 0.45;
+  static const double level2Blur = 16;
+  static const double level2OffsetY = 6;
+  static const Color playerBackground = Color(0xE6101116);
+  static const double playerBorderWidth = 1;
+}
+
+/// Ambient-glow strength from `docs/redesign/CONTRACT.md`.
+abstract final class LumoraAmbientGlow {
+  static const Color color = Color(0xFFA78BFA);
+  static const double strength = 0.22;
+  static const double radiusRatio = 0.205078125;
+}
+
+/// Rating style from `docs/redesign/CONTRACT.md`.
+abstract final class LumoraRatingStyle {
+  static const Color starColor = Color(0xFFF5C518);
+  static const Color textColor = Color(0xFFB8B2CC);
+  static const double fontSize = 11;
+  static const FontWeight fontWeight = FontWeight.w500;
+  static const double letterSpacing = 0.1;
+  static const double iconSize = 14;
+  static const double gap = 4;
+}
+
+/// Badge style from `docs/redesign/CONTRACT.md`.
+abstract final class LumoraBadgeStyle {
+  static const Color background = Color(0xFF1B1828);
+  static const Color foreground = Color(0xFFF4F1FA);
+  static const Color border = Color(0xFF2E2940);
+  static const double borderWidth = 1;
+  static const double fontSize = 11;
+  static const FontWeight fontWeight = FontWeight.w600;
+  static const double letterSpacing = 0.1;
+  static const double radius = 4;
+  static const double paddingHorizontal = 6;
+  static const double paddingVertical = 2;
+}
+
+/// Chip style from `docs/redesign/CONTRACT.md`.
+abstract final class LumoraChipStyle {
+  static const Color background = Color(0xFF1B1828);
+  static const Color selectedBackground = Color(0xFF2E234B);
+  static const Color foreground = Color(0xFFF4F1FA);
+  static const Color selectedForeground = Color(0xFFB9A2FF);
+  static const Color border = Color(0xFF2E2940);
+  static const double fontSize = 12;
+  static const FontWeight fontWeight = FontWeight.w600;
+  static const double letterSpacing = 0.1;
+  static const double radius = 999;
+  static const double height = 32;
+  static const double paddingHorizontal = 12;
 }
