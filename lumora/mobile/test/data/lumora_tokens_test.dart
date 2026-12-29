@@ -108,18 +108,22 @@ void main() {
   });
 
   test('typography tokens match the Eclipse type scale', () {
+    expect(LumoraTypeFace.display, 'serif');
+    expect(LumoraTypeFace.body, 'sans-serif');
+
     void check(
       TextStyle? style, {
       required double size,
       required FontWeight weight,
       required double heightRatio,
+      required String fontFamily,
       double tracking = 0,
     }) {
       expect(style?.fontSize, size);
       expect(style?.fontWeight, weight);
       expect(style?.height, closeTo(heightRatio, 1e-9));
       expect(style?.letterSpacing ?? 0, closeTo(tracking, 1e-9));
-      expect(style?.fontFamily, isNull);
+      expect(style?.fontFamily, fontFamily);
     }
 
     check(
@@ -127,6 +131,7 @@ void main() {
       size: 28,
       weight: FontWeight.w700,
       heightRatio: 34 / 28,
+      fontFamily: LumoraTypeFace.display,
       tracking: -0.4,
     );
     check(
@@ -134,6 +139,7 @@ void main() {
       size: 22,
       weight: FontWeight.w700,
       heightRatio: 28 / 22,
+      fontFamily: LumoraTypeFace.display,
       tracking: -0.2,
     );
     check(
@@ -141,42 +147,49 @@ void main() {
       size: 20,
       weight: FontWeight.w700,
       heightRatio: 26 / 20,
+      fontFamily: LumoraTypeFace.display,
     );
     check(
       LumoraType.titleLarge,
       size: 18,
       weight: FontWeight.w700,
       heightRatio: 24 / 18,
+      fontFamily: LumoraTypeFace.display,
     );
     check(
       LumoraType.titleMedium,
       size: 16,
       weight: FontWeight.w700,
       heightRatio: 22 / 16,
+      fontFamily: LumoraTypeFace.display,
     );
     check(
       LumoraType.titleSmall,
       size: 14,
       weight: FontWeight.w600,
       heightRatio: 19 / 14,
+      fontFamily: LumoraTypeFace.display,
     );
     check(
       LumoraType.bodyLarge,
       size: 15,
       weight: FontWeight.w400,
       heightRatio: 22 / 15,
+      fontFamily: LumoraTypeFace.body,
     );
     check(
       LumoraType.bodyMedium,
       size: 13,
       weight: FontWeight.w400,
       heightRatio: 19 / 13,
+      fontFamily: LumoraTypeFace.body,
     );
     check(
       LumoraType.bodySmall,
       size: 11,
       weight: FontWeight.w500,
       heightRatio: 15 / 11,
+      fontFamily: LumoraTypeFace.body,
       tracking: 0.1,
     );
     check(
@@ -184,6 +197,7 @@ void main() {
       size: 13,
       weight: FontWeight.w600,
       heightRatio: 16 / 13,
+      fontFamily: LumoraTypeFace.body,
       tracking: 0.1,
     );
     check(
@@ -191,6 +205,7 @@ void main() {
       size: 12,
       weight: FontWeight.w600,
       heightRatio: 16 / 12,
+      fontFamily: LumoraTypeFace.body,
       tracking: 0.1,
     );
     check(
@@ -198,6 +213,7 @@ void main() {
       size: 11,
       weight: FontWeight.w600,
       heightRatio: 14 / 11,
+      fontFamily: LumoraTypeFace.body,
       tracking: 0.6,
     );
     check(
@@ -205,6 +221,7 @@ void main() {
       size: 11,
       weight: FontWeight.w400,
       heightRatio: 14 / 11,
+      fontFamily: LumoraTypeFace.body,
       tracking: 0.1,
     );
   });
