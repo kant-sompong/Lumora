@@ -77,6 +77,64 @@ rules:
   pause, blur/scroll and destroy; rejected `play()` promises clear the active
   trailer.
 
+## Content Security Policy
+
+`src-tauri/tauri.conf.json` defines two policies. `csp` is injected in the
+built application. `devCsp` is separate so the Vite dev server and HMR still
+work. No `'unsafe-eval'`, wildcard origin, `data:` script source or external
+origin is allowed in the production policy.
+
+### Production `csp`
+
+```
+default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+img-src 'self'; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost;
+object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'
+```
+
+| Directive | Why it is there |
+| --- | --- |
+| `default-src 'self'` | Fallback for every fetch type not listed below. Only the app's own origin is allowed (`http://tauri.localhost` on Windows, `tauri://localhost` on Linux and macOS). |
+| `script-src 'self'` | The build has no `eval`, `new Function`, `javascript:` URL or inline event handler. `index.html` contains one inline SvelteKit bootstrap script. Tauri 2 hashes inline `<script>` elements from `frontendDist` at build time and adds the hash and `'self'` to `script-src`, so the bootstrap script runs without `'unsafe-inline'`. All other scripts are external same-origin modules. |
+| `style-src 'self' 'unsafe-inline'` | External CSS comes from the app's own origin. `'unsafe-inline'` is an explicit exception for inline `style` attributes in the built HTML: the SvelteKit shell uses `style="display: contents"` and the SvelteKit route announcer sets its visually-hidden `style` attribute from a template. Tauri's asset CSP modification covers inline `<script>` hashes and nonces on `<style>` elements, but not `style` attributes. Svelte's `style:` directives write through CSSOM, which CSP does not block. This is the only inline exception; it does not allow inline scripts. |
+| `img-src 'self'` | The app has no remote images, data URIs or image requests today. This keeps the allowance tight while poster or trailer images are not loaded from the network. |
+| `font-src 'self'` | Fonts are system stacks (`serif`, `sans-serif` from the tokens); no `@font-face` or remote font is used. |
+| `connect-src 'self' ipc: http://ipc.localhost` | The only runtime call is the `platform_info` Tauri command. Tauri IPC uses `ipc://localhost/<cmd>` on Linux and macOS (`ipc:`) and `http://ipc.localhost/<cmd>` on Windows. `'self'` keeps same-origin requests for SvelteKit available. No external host is allowed. |
+| `object-src 'none'` | Blocks plugins, `<object>` and `<embed>`. The app uses none. |
+| `base-uri 'self'` | Stops an injected `<base>` element from redirecting relative URLs to another origin. |
+| `form-action 'self'` | Stops form submissions to another origin. The app has no external form target. |
+| `frame-src 'none'` | The app embeds no frames. |
+
+`frame-ancestors` is omitted on purpose. Tauri injects the policy through a
+`<meta http-equiv="Content-Security-Policy">` tag on Linux, and browsers ignore
+`frame-ancestors` in a meta tag. Tauri's default brownfield pattern also does
+not embed the app in a frame.
+
+### Development `devCsp`
+
+`devCsp` allows the same production sources plus the configured dev server and
+HMR endpoint, and `'unsafe-inline'` for the dev-time inline bootstrap script
+and Vite style injection (`http://localhost:5173`, `ws://localhost:5173`).
+`data:` is allowed for dev images and fonts only (Vite error overlay and
+dev-time inlining). `'unsafe-eval'` is not allowed. In Tauri 2.13, `devCsp`
+is used when assets are served through Tauri; with `devUrl` the webview loads
+Vite directly, so the dev server's own document is not rewritten here. Keeping
+`devCsp` explicit means dev does not fall back to the stricter production
+policy.
+
+### Verification note
+
+The production policy was checked against the `npm run build` output with a
+Chromium browser: the inline bootstrap hash that Tauri adds at build time was
+simulated, then all nine routes were opened and the modal was opened and
+closed. The app produced no CSP violations. The only blocked script was a
+Cloudflare analytics beacon added by the preview proxy, which is not part of
+Lumora. With `style-src 'self'` (no `'unsafe-inline'`), Chromium blocked the
+wrapper's `display: contents` and the announcer style attribute, so the style
+exception is required by the current SvelteKit output. This is not a substitute
+for running the Tauri window: webview IPC and Tauri's build-time hash injection
+were not exercised end to end.
+
 ## Token and dependency notes
 
 - `design/tokens/tokens.css` and `design/tokens/tokens.json` are consumed
