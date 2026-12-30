@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [svelte({ configFile: false })],
   resolve: {
     alias: {
       '@tokens': fileURLToPath(new URL('../../design/tokens', import.meta.url))

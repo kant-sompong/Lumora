@@ -1,0 +1,73 @@
+# PROPOSED check-only workflow. Do not move under .github/ from this branch.
+# Linux packages follow the Tauri 2 prerequisites docs (Debian/Ubuntu tab):
+# https://v2.tauri.app/start/prerequisites/
+name: Desktop checks
+
+on:
+  push:
+    paths:
+      - "lumora/desktop/**"
+  pull_request:
+    paths:
+      - "lumora/desktop/**"
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24.22.1"
+  RUST_TOOLCHAIN: "1.101.0"
+
+jobs:
+  checks:
+    name: Checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: lumora/desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: lumora/desktop/package-lock.json
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: rustfmt, clippy
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Svelte check
+        run: npm run check
+
+      - name: Vitest
+        run: npm test
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Cargo fmt
+        run: cargo fmt --check --manifest-path src-tauri/Cargo.toml
+
+      - name: Cargo clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+
+      - name: Cargo check
+        run: cargo check --manifest-path src-tauri/Cargo.toml

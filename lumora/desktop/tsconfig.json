@@ -5,7 +5,9 @@
   "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
   "compilerOptions": {
     "paths": {
-      "@tokens/*": ["../../design/tokens/*"]
+      "@tokens/*": ["../../design/tokens/*"],
+      "#lib": ["./src/lib"],
+      "#lib/*": ["./src/lib/*"]
     }
   }
 }
