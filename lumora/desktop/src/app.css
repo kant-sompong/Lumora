@@ -1,0 +1,123 @@
+@import '@tokens/tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--lumora-surface-canvas);
+  color: var(--lumora-ink-primary);
+  font-family: var(--lumora-font-body);
+  font-size: var(--lumora-type-bodyMedium-size);
+  line-height: var(--lumora-type-bodyMedium-line-height);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: var(--lumora-layout-space2) solid var(--lumora-purple-400);
+  outline-offset: var(--lumora-layout-space2);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lumora-space-lg);
+  padding: var(--lumora-space-lg);
+}
+
+.page h1,
+.page h2,
+.page h3 {
+  font-family: var(--lumora-font-display);
+  margin: 0;
+}
+
+.muted {
+  color: var(--lumora-ink-secondary);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--lumora-space-md);
+}
+
+.card {
+  background: var(--lumora-surface-card);
+  border: var(--lumora-elevation-1-border);
+  border-radius: var(--lumora-radius-card);
+  padding: var(--lumora-space-md);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lumora-space-sm);
+  padding: var(--lumora-space-sm) var(--lumora-space-md);
+  border: var(--lumora-elevation-1-border);
+  border-radius: var(--lumora-radius-pill);
+  background: var(--lumora-surface-raised);
+  color: var(--lumora-ink-primary);
+  font-weight: var(--lumora-type-label-weight);
+  transition:
+    transform var(--lumora-motion-fast) var(--lumora-motion-ease-out),
+    opacity var(--lumora-motion-fast) var(--lumora-motion-ease-out);
+}
+
+.btn-primary {
+  background: var(--lumora-gradient-brand-bar);
+  border-color: transparent;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: var(--lumora-chip-height);
+  padding: 0 var(--lumora-chip-padding-horizontal);
+  border-radius: var(--lumora-chip-radius);
+  background: var(--lumora-chip-background);
+  color: var(--lumora-chip-foreground);
+  border: var(--lumora-elevation-1-border);
+  font-size: var(--lumora-chip-font-size);
+  font-weight: var(--lumora-chip-font-weight);
+}
+
+.input {
+  width: 100%;
+  max-width: 420px;
+  padding: var(--lumora-space-sm) var(--lumora-space-md);
+  border-radius: var(--lumora-radius-pill);
+  border: var(--lumora-elevation-1-border);
+  border-color: var(--lumora-surface-border-strong);
+  background: var(--lumora-surface-base);
+  color: var(--lumora-ink-primary);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lumora-space-md);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lumora-space-md);
+}
