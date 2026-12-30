@@ -29,4 +29,23 @@ describe('Modal: effect 10', () => {
     expect(controller.snapshot).toEqual({ open: false, animating: false, willChange: false });
     expect(snapshots).toEqual([true, false, true, false]);
   });
+
+  it('applies open and close immediately under reduced motion', () => {
+    const snapshots: boolean[] = [];
+    let reduced = false;
+    const controller = createModalController({
+      durationMs: tokenDurationMs('base'),
+      isReducedMotion: () => reduced,
+      onChange: (s) => snapshots.push(s.willChange)
+    });
+    reduced = true;
+    controller.show();
+    expect(controller.snapshot).toEqual({ open: true, animating: false, willChange: false });
+    controller.hide();
+    expect(controller.snapshot).toEqual({ open: false, animating: false, willChange: false });
+    expect(snapshots).toEqual([false, false]);
+    // No pending animation timer remains.
+    vi.advanceTimersByTime(1000);
+    expect(snapshots).toEqual([false, false]);
+  });
 });

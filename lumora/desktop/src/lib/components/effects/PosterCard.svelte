@@ -18,7 +18,9 @@
   } = $props();
 
   const perf = getPerfStore();
-  const liftPx = tokens.mobile.spacing.xs;
+  // Desktop spacing scale starts at 4px, the same value as mobile xs. Use the
+  // desktop scale so a future mobile token change cannot move desktop cards.
+  const liftPx = tokens.desktop.spacing[0];
 
   let rotateX = $state(0);
   let rotateY = $state(0);
@@ -37,6 +39,18 @@
       liftEnabled: canLift && hovered
     })
   );
+
+  // A tier or reduced-motion change can disable an active effect. Clear the
+  // stale state so no tilt or hover lift remains.
+  $effect(() => {
+    if (!canTilt) {
+      rotateX = 0;
+      rotateY = 0;
+    }
+    if (!canLift) {
+      hovered = false;
+    }
+  });
 
   function onPointerMove(event: PointerEvent) {
     if (!canTilt || event.pointerType === 'touch') return;
@@ -67,7 +81,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <article
-  class={['poster-card', canLift && hovered && 'lifted']}
+  class={['poster-card', canLift && hovered && 'lifted', perf.reducedMotion && 'instant']}
   style:transform={transform}
   data-tilt={canTilt}
   data-lift={canLift}
@@ -100,6 +114,10 @@
     will-change: auto;
   }
 
+  .poster-card.instant {
+    transition: none;
+  }
+
   .poster-shadow {
     position: absolute;
     inset: 0;
@@ -108,6 +126,10 @@
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--lumora-motion-fast) var(--lumora-motion-ease-out);
+  }
+
+  .poster-card.instant .poster-shadow {
+    transition: none;
   }
 
   .poster-card.lifted .poster-shadow {

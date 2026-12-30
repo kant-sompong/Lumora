@@ -10,6 +10,8 @@
   let root: HTMLElement | undefined = $state();
   let active = $state(false);
 
+  const disabled = $derived(perf.reducedMotion || perf.tier === 'low');
+
   const engine = createSpotlightEngine(
     {
       request: (callback) => requestAnimationFrame(() => callback()),
@@ -28,8 +30,17 @@
     }
   );
 
+  // Clear the active visual state and cancel pending frame work when the low
+  // tier or reduced motion turns the effect off.
+  $effect(() => {
+    if (disabled) {
+      active = false;
+      engine.onPointerLeave();
+    }
+  });
+
   function onPointerMove(event: PointerEvent) {
-    if (perf.reducedMotion || perf.tier === 'low') return;
+    if (disabled || event.pointerType === 'touch') return;
     active = true;
     engine.onPointerMove(event.clientX, event.clientY);
   }

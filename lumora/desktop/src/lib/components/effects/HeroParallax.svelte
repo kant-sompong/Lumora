@@ -13,18 +13,32 @@
 
   const perf = getPerfStore();
   let scrollY = $state(0);
+  let rafId: number | null = null;
+
+  const disabled = $derived(perf.reducedMotion || perf.tier === 'low');
 
   const layers = $derived(
     computeParallaxLayers(scrollY, { tiers: perf.tier, reducedMotion: perf.reducedMotion })
   );
 
+  // Reset stale layer offsets and drop pending scroll work when disabled.
+  $effect(() => {
+    if (disabled) {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      scrollY = 0;
+    }
+  });
+
   onMount(() => {
-    let rafId: number | null = null;
     const update = () => {
       rafId = null;
-      scrollY = window.scrollY;
+      scrollY = disabled ? 0 : window.scrollY;
     };
     const onScroll = () => {
+      if (disabled) return;
       if (rafId === null) rafId = requestAnimationFrame(update);
     };
     update();

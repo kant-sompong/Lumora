@@ -35,6 +35,12 @@ export function tiltFromPointer(
   };
 }
 
+// Lift must be a finite, non-negative number before it enters a CSS transform.
+export function clampLiftPx(liftPx: number): number {
+  if (!Number.isFinite(liftPx)) return 0;
+  return Math.max(0, liftPx);
+}
+
 // Effects 1 (tilt) and 3 (hover lift) share ONE transform string. Each can be
 // toggled off independently.
 export function posterTransform(input: PosterTransformInput): string {
@@ -45,7 +51,7 @@ export function posterTransform(input: PosterTransformInput): string {
     parts.push(`rotateY(${clampTilt(input.rotateY)}deg)`);
   }
   if (input.liftEnabled) {
-    parts.push(`translateY(-${input.liftPx}px)`);
+    parts.push(`translateY(-${clampLiftPx(input.liftPx)}px)`);
   }
   return parts.length === 0 ? 'none' : parts.join(' ');
 }

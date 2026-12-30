@@ -1,7 +1,13 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { getPerfStore } from '#lib/perf/tierStore.svelte';
-  import { createRevealTracker, revealDelayMs, revealItemCount } from '#lib/effects/reveal';
+  import {
+    createRevealTracker,
+    revealDelayMs,
+    revealInstant,
+    revealItemCount,
+    revealItemKey
+  } from '#lib/effects/reveal';
 
   let { items }: { items: string[] } = $props();
 
@@ -10,11 +16,17 @@
   let shown = $state(false);
 
   const visibleItems = $derived(items.slice(0, revealItemCount(items)));
+  const instant = $derived(revealInstant(perf.reducedMotion, perf.tier));
 
   // Runs once per navigation. 40ms stagger comes from the fast motion token / 3.
+  // Reduced motion and the low tier show the items immediately.
   $effect(() => {
     const key = page.url.pathname;
     if (!tracker.shouldReveal(key)) return;
+    if (instant) {
+      shown = true;
+      return;
+    }
     shown = false;
     const id = requestAnimationFrame(() => {
       shown = true;
@@ -23,8 +35,8 @@
   });
 </script>
 
-<ul class={['reveal-list', shown && 'shown', perf.reducedMotion && 'instant']}>
-  {#each visibleItems as item, index (item)}
+<ul class={['reveal-list', shown && 'shown', instant && 'instant']}>
+  {#each visibleItems as item, index (revealItemKey(item, index))}
     <li
       style:--reveal-index={index}
       style:transition-delay={`calc(var(--lumora-motion-fast) / 3 * ${index})`}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EFFECT_LIMITS } from './constants';
-import { clampTilt, posterTransform, tiltFromPointer } from './posterCard';
+import { clampLiftPx, clampTilt, posterTransform, tiltFromPointer } from './posterCard';
 
 describe('PosterCard: effect 1 tilt and effect 3 hover lift', () => {
   it('clamps tilt to at most 8 degrees', () => {
@@ -34,5 +34,16 @@ describe('PosterCard: effect 1 tilt and effect 3 hover lift', () => {
     const value = posterTransform({ rotateX: 2, rotateY: 3, liftPx: 4, tiltEnabled: true, liftEnabled: true });
     expect(value.match(/perspective\(/g)).toHaveLength(1);
     expect(value.match(/translateY\(/g)).toHaveLength(1);
+  });
+
+  it('clamps liftPx before building the transform', () => {
+    const base = { rotateX: 0, rotateY: 0, tiltEnabled: false, liftEnabled: true };
+    expect(posterTransform({ ...base, liftPx: -12 })).toBe('translateY(-0px)');
+    expect(posterTransform({ ...base, liftPx: Number.NaN })).toBe('translateY(-0px)');
+    expect(posterTransform({ ...base, liftPx: Number.POSITIVE_INFINITY })).toBe('translateY(-0px)');
+    expect(posterTransform({ ...base, liftPx: 10 })).toBe('translateY(-10px)');
+    expect(clampLiftPx(4)).toBe(4);
+    expect(clampLiftPx(-1)).toBe(0);
+    expect(clampLiftPx(Number.NaN)).toBe(0);
   });
 });

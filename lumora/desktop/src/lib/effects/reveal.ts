@@ -10,6 +10,15 @@ export function revealItemCount<T>(items: readonly T[]): number {
   return Math.min(items.length, EFFECT_LIMITS.REVEAL_MAX_ITEMS);
 }
 
+// Keys include the index so duplicate labels do not collide.
+export function revealItemKey(item: string, index: number): string {
+  return `${index}:${item}`;
+}
+
+export function revealInstant(reducedMotion: boolean, tier?: 'low' | 'mid' | 'high'): boolean {
+  return reducedMotion || tier === 'low';
+}
+
 export interface RevealTracker {
   shouldReveal(navigationKey: string | number): boolean;
 }

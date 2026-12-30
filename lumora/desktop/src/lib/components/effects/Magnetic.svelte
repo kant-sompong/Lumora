@@ -8,8 +8,18 @@
   let x = $state(0);
   let y = $state(0);
 
+  const disabled = $derived(perf.reducedMotion || perf.tier === 'low');
+
+  // Clear the offset when the effect becomes disabled mid-hover.
+  $effect(() => {
+    if (disabled) {
+      x = 0;
+      y = 0;
+    }
+  });
+
   function onPointerMove(event: PointerEvent) {
-    if (perf.reducedMotion || perf.tier === 'low') return;
+    if (disabled) return;
     if (event.pointerType === 'touch' || event.pointerType === 'pen') return;
     const target = event.currentTarget as HTMLElement;
     const rect = target.getBoundingClientRect();
@@ -32,7 +42,7 @@
 
 <button
   type="button"
-  class="btn btn-primary magnetic"
+  class={['btn btn-primary magnetic', perf.reducedMotion && 'instant']}
   style:transform={`translate3d(${x}px, ${y}px, 0)`}
   data-magnetic-max="6"
   onpointermove={onPointerMove}
@@ -45,5 +55,9 @@
   .magnetic {
     transition: transform var(--lumora-motion-fast) var(--lumora-motion-ease-out);
     will-change: auto;
+  }
+
+  .magnetic.instant {
+    transition: none;
   }
 </style>

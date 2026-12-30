@@ -67,4 +67,27 @@ describe('HoverTrailer: effect 6 (logic only, PARTIAL)', () => {
     manager.pause();
     expect(media.calls.filter((c) => c === 'pause')).toHaveLength(1);
   });
+
+  it('clears the pending intent timer on dispose', () => {
+    const media = mockMedia();
+    const manager = createHoverTrailerManager(media);
+    manager.onIntentStart('a', 'a.mp4');
+    manager.dispose();
+    vi.advanceTimersByTime(1000);
+    expect(media.calls).toEqual([]);
+    expect(manager.pendingKey).toBeNull();
+    expect(manager.activeKey).toBeNull();
+  });
+
+  it('handles a rejected playback promise without an active trailer', async () => {
+    const media = mockMedia();
+    media.play = () => Promise.reject(new Error('NotAllowedError'));
+    const manager = createHoverTrailerManager(media);
+    manager.onIntentStart('a', 'a.mp4');
+    vi.advanceTimersByTime(500);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(manager.activeKey).toBeNull();
+    expect(media.calls).toContain('pause');
+  });
 });

@@ -18,6 +18,8 @@ export interface ModalOptions {
   schedule?: (callback: () => void, ms: number) => number;
   cancel?: (id: number) => void;
   onChange?: (snapshot: ModalSnapshot) => void;
+  // When true, show() and hide() apply immediately without an animation window.
+  isReducedMotion?: () => boolean;
 }
 
 // Effect 10: scale 0.96 -> 1 plus scrim fade. will-change is set only while
@@ -33,7 +35,15 @@ export function createModalController(options: ModalOptions): ModalController {
   }
 
   function startAnimation(open: boolean) {
-    if (timer !== null) cancel(timer);
+    if (timer !== null) {
+      cancel(timer);
+      timer = null;
+    }
+    if (options.isReducedMotion?.()) {
+      snapshot = { open, animating: false, willChange: false };
+      emit();
+      return;
+    }
     snapshot = { open, animating: true, willChange: true };
     emit();
     timer = schedule(() => {

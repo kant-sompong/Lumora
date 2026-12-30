@@ -28,6 +28,14 @@
   let activeKey = $state<string | null>(null);
   let pendingKey = $state<string | null>(null);
   let events = $state<string[]>([]);
+  let syncTimer: number | null = null;
+
+  function clearSyncTimer() {
+    if (syncTimer !== null) {
+      window.clearTimeout(syncTimer);
+      syncTimer = null;
+    }
+  }
 
   function sync() {
     activeKey = manager.activeKey;
@@ -35,14 +43,23 @@
     events = [...media.events];
   }
 
+  function scheduleSync() {
+    clearSyncTimer();
+    // Reflect the 500ms intent result in the demo.
+    syncTimer = window.setTimeout(() => {
+      syncTimer = null;
+      sync();
+    }, 520);
+  }
+
   function startIntent(key: string, url: string) {
     manager.onIntentStart(key, url);
     sync();
-    // Reflect the 500ms intent result in the demo.
-    window.setTimeout(sync, 520);
+    scheduleSync();
   }
 
   function cancelIntent() {
+    clearSyncTimer();
     if (manager.pendingKey !== null) manager.onIntentCancel();
     manager.pause();
     sync();
@@ -50,6 +67,7 @@
 
   onMount(() => {
     const pause = () => {
+      clearSyncTimer();
       manager.pause();
       sync();
     };
@@ -61,7 +79,10 @@
     };
   });
 
-  onDestroy(() => manager.dispose());
+  onDestroy(() => {
+    clearSyncTimer();
+    manager.dispose();
+  });
 </script>
 
 <div class="trailer-demo">

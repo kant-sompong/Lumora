@@ -2,6 +2,12 @@ import { EFFECT_LIMITS } from './constants';
 
 // Phase 1 is LOGIC ONLY. The media element sits behind this interface so a
 // real <video> can be plugged in later without changing the logic.
+//
+// Real media integration note: HTMLMediaElement.play() returns a promise that
+// can reject. When a real <video> replaces the mock, catch that promise:
+// - Ignore AbortError when a pause, a new intent or a src change interrupts play.
+// - Keep the element muted so autoplay policy does not cause NotAllowedError.
+// - For any other rejection, clear the active trailer and keep the UI idle.
 export interface TrailerMediaElement {
   src: string | null;
   muted: boolean;
@@ -52,6 +58,21 @@ export function createHoverTrailerManager(
     }
   }
 
+  function startPlayback() {
+    try {
+      const result = media.play();
+      if (result && typeof result.catch === 'function') {
+        result.catch(() => {
+          // Rejected playback (for example autoplay policy or an aborted load)
+          // must never leave the UI showing a stale active trailer.
+          stopCurrent();
+        });
+      }
+    } catch {
+      stopCurrent();
+    }
+  }
+
   return {
     onIntentStart(key: string, url: string) {
       // One trailer at a time: cancel the pending intent and stop the current one.
@@ -66,7 +87,7 @@ export function createHoverTrailerManager(
         media.muted = true;
         media.currentTime = 0;
         media.load(url);
-        void media.play();
+        startPlayback();
       }, intentMs);
     },
     onIntentCancel(key?: string) {
